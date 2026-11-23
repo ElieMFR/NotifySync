@@ -46,10 +46,10 @@ NotifySync adds a notification bell to Jellyfin, like on streaming platforms. Yo
 
 *   **Streaming-style bell**: the latest addition is shown large, the others in a list sorted by date (Today, This week, Earlier).
 *   **Real-time**: additions appear as soon as Jellyfin has identified them, artwork included, without reloading the page.
-*   **Badges and counter**: the red counter clears when you open the bell. Each item keeps its NEW / UPD badge until you dismiss it or watch it.
+*   **Badges and counter**: the red counter clears when you open the bell, and the NEW badge once you close it. The UPD and collection badges stay until you dismiss the item or watch it.
 *   **Upgrades detected**: a replaced file comes back with a blue **UPD** badge that says what changed (Quality, Codec or Audio). Subtitles and metadata trigger nothing, and reorganising your libraries announces nothing new.
 *   **Grouping**: episodes that arrived together share one card (`Season 4 • Ep. 1-12`). Tracks are grouped by album.
-*   **Filters and dismiss**: filter by category or by favorites. Dismiss an item or a group, or swipe left on mobile. Dismissing does not mark it as played.
+*   **Filters and dismiss**: filter by category, or by favorites once an admin turns on **Show favorites** in the plugin settings. Dismiss an item or a group, or swipe left on mobile. Dismissing does not mark it as played.
 *   **Collections and deletion history**: monitored collections announce their new additions. Admins get a deletion log.
 *   **Synced, permissions respected**: what you read or dismiss on one device is read or dismissed on all of them. Everyone only sees the libraries they can access.
 *   **Three languages**: French, English or Brazilian Portuguese, following your Jellyfin language.
@@ -187,10 +187,10 @@ NotifySync ajoute à Jellyfin une cloche de notifications, comme sur les platefo
 
 *   **Cloche style streaming** : le dernier ajout est affiché en grand, les autres en liste classée par date (Aujourd'hui, Cette semaine, Plus ancien).
 *   **Temps réel** : les ajouts apparaissent dès que Jellyfin les a identifiés, affiche comprise, sans recharger la page.
-*   **Badges et compteur** : le compteur rouge s'efface à l'ouverture de la cloche. Chaque élément garde son badge NOUVEAU / MAJ jusqu'à ce que vous le retiriez ou le regardiez.
+*   **Badges et compteur** : le compteur rouge s'efface à l'ouverture de la cloche, et le badge NOUVEAU à sa fermeture. Les badges MAJ et de collection restent jusqu'à ce que vous retiriez l'élément ou le regardiez.
 *   **Mises à jour détectées** : un fichier remplacé revient avec un badge bleu **MAJ** qui précise ce qui a changé (Qualité, Codec ou Audio). Les sous-titres et les métadonnées ne déclenchent rien, et réorganiser vos bibliothèques n'annonce rien de nouveau.
 *   **Regroupement** : les épisodes arrivés ensemble forment une seule carte (`Saison 4 • Ép. 1-12`). Les pistes sont groupées par album.
-*   **Filtres et retrait** : filtrez par catégorie ou par favoris. Retirez un élément ou un groupe, ou glissez vers la gauche sur mobile. Retirer ne marque pas comme vu.
+*   **Filtres et retrait** : filtrez par catégorie, ou par favoris quand un admin active **Afficher les favoris** dans les paramètres du plugin. Retirez un élément ou un groupe, ou glissez vers la gauche sur mobile. Retirer ne marque pas comme vu.
 *   **Collections et historique des suppressions** : les collections surveillées signalent leurs nouveaux ajouts. Les admins disposent d'un journal des suppressions.
 *   **Synchronisé, permissions respectées** : ce que vous lisez ou retirez sur un appareil l'est sur tous les autres. Chacun ne voit que les bibliothèques auxquelles il a accès.
 *   **Trois langues** : français, anglais ou portugais du Brésil, selon la langue de Jellyfin.
