@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Entities;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Audio;
 using MediaBrowser.Controller.Library;
@@ -313,143 +314,7 @@ namespace NotifySync
 
                 // Load per-user read/dismissed states
                 var userStates = NotificationManager.Instance.Db.GetUserStates(normalizedId);
-                long clearedUntil = NotificationManager.Instance.GetUserCleared(userId);
-
-                // A collection taken out of the settings keeps its rows in the database until the
-                // next regeneration: hidden here, with its tab, as soon as it is unchecked.
-                var monitoredCollections = CollectionRules.MonitoredSet(Plugin.Instance?.Configuration?.EnabledCollections);
-
-                var filtered = new List<NotificationItem>();
-                int filteredNotVisible = 0;
-                int itemNotFound = 0;
-
-                // Phase 1: cheap filters (no DB/library calls) to reduce N+1 impact
-                var candidates = new List<NotificationItem>();
-                foreach (var n in allNotifs)
-                {
-                    userStates.TryGetValue(n.Id, out var state);
-                    if (state.IsDismissed)
-                    {
-                        continue;
-                    }
-
-                    if (n.DateCreated.ToUniversalTime().Ticks <= clearedUntil)
-                    {
-                        continue;
-                    }
-
-                    if (CollectionRules.IsFromUnmonitoredCollection(n.Id, monitoredCollections))
-                    {
-                        continue;
-                    }
-
-                    candidates.Add(n);
-                }
-
-                // Per-request favorites lookup: an item is "favorite" when the user
-                // favorited the item itself OR its parent series/album — marking the
-                // series is enough to light up all its episodes. The series check is
-                // cached so each unique series costs at most one extra lookup.
-                var favoriteIds = new HashSet<string>(StringComparer.Ordinal);
-                var seriesFavCache = new Dictionary<string, bool>(StringComparer.Ordinal);
-
-                // One admin switch for every favorite: with it off nothing is starred and the
-                // "Favorites" filter never appears. Music by a favorite artist counts too: the
-                // artists the user favorited are listed with one read-only query, on the first
-                // track met: reading each artist by name would go through GetArtist, which
-                // creates the artist item when the library has none.
-                bool favoritesOn = Plugin.Instance?.Configuration?.FavoritesInBell == true;
-                HashSet<string>? favoriteArtists = null;
-
-                // Phase 2: library lookups only on remaining candidates
-                foreach (var n in candidates)
-                {
-                    // A collection notification carries a synthetic id — "col:{collection}:{item}" —
-                    // and the real Jellyfin item in RealItemId. The string overload of GetItemById
-                    // is `GetItemById(new Guid(id))`, so handing it the synthetic id threw
-                    // FormatException and the catch below turned the WHOLE response into a 500:
-                    // one monitored collection was enough to take the bell down for every user,
-                    // permanently, because the row survives restarts. Never call it with an id
-                    // that is not a GUID.
-                    BaseItem? item = null;
-                    if (IsResolvableId(n.RealItemId))
-                    {
-                        item = _libraryManager.GetItemById(n.RealItemId);
-                    }
-                    else if (IsResolvableId(n.Id))
-                    {
-                        item = _libraryManager.GetItemById(n.Id);
-                    }
-
-                    if (item == null)
-                    {
-                        // Item was deleted from Jellyfin but the notification is still in DB.
-                        // We cannot enforce the visibility check on a missing item, so showing
-                        // the notification would leak its metadata (title, year, series, etc.)
-                        // to every user — including those who never had access to that library.
-                        // Skip orphans entirely.
-                        itemNotFound++;
-                        continue;
-                    }
-
-                    // IsVisibleStandalone, not IsVisible. IsVisible only weighs the parental rating
-                    // and the tags; whether this user may open the library the item lives in is
-                    // decided by IsVisibleStandalone — the rule Jellyfin itself applies before it
-                    // hands an item to a user. With IsVisible, an account denied a library still
-                    // found that library's new titles in its bell: measured on a production server,
-                    // three restricted accounts received 137 to 402 such notifications, each one a
-                    // 404 for that same account in Jellyfin.
-                    if (!item.IsVisibleStandalone(user))
-                    {
-                        filteredNotVisible++;
-                        continue;
-                    }
-
-                    if (IsStillResolving(n, item, NotificationManager.Instance.FirstSeen(n.Id)))
-                    {
-                        continue;
-                    }
-
-                    var userData = _userDataManager.GetUserData(user, item);
-                    if (userData != null && userData.Played && !IsUpgradeSincePlay(n, userData))
-                    {
-                        continue;
-                    }
-
-                    bool isFav = favoritesOn && userData?.IsFavorite == true;
-                    // IsNullOrEmpty is not enough: rows written before 5.7.19 can hold an
-                    // all-zeros GUID (an episode scanned before its series was linked), a
-                    // non-empty string that GetItemById rejects with ArgumentException —
-                    // which aborted the whole response during library scans.
-                    if (favoritesOn && !isFav && IsResolvableId(n.SeriesId))
-                    {
-                        if (!seriesFavCache.TryGetValue(n.SeriesId, out isFav))
-                        {
-                            var seriesItem = _libraryManager.GetItemById(n.SeriesId);
-                            isFav = seriesItem != null && _userDataManager.GetUserData(user, seriesItem)?.IsFavorite == true;
-                            seriesFavCache[n.SeriesId] = isFav;
-                        }
-                    }
-
-                    if (favoritesOn && !isFav && item is Audio track)
-                    {
-                        favoriteArtists ??= FavoriteRules.NameSet(
-                            _libraryManager.GetItemList(new InternalItemsQuery(user)
-                            {
-                                IncludeItemTypes = new[] { BaseItemKind.MusicArtist },
-                                IsFavorite = true,
-                                Recursive = true,
-                            }).Select(a => a.Name));
-                        isFav = FavoriteRules.IsByFavoriteArtist(track.Artists.Concat(track.AlbumArtists), favoriteArtists);
-                    }
-
-                    if (isFav)
-                    {
-                        favoriteIds.Add(n.Id);
-                    }
-
-                    filtered.Add(n);
-                }
+                var (filtered, favoriteIds, itemNotFound, filteredNotVisible) = FilterForUser(allNotifs, user, userId, userStates);
 
                 // Clone only the filtered items and apply per-user read state
                 var categoryOrder = BuildCategoryOrder(Plugin.Instance?.Configuration);
@@ -719,6 +584,61 @@ namespace NotifySync
         }
 
         /// <summary>
+        /// Dismisses every notification of one tab of a user's bell, including the older ones the
+        /// quota does not send: left alone, they would step up into the emptied tab.
+        /// </summary>
+        /// <param name="userId">The user identifier.</param>
+        /// <param name="category">The category of the tab.</param>
+        /// <param name="favorites">True for the "Favorites" tab, which has no category of its own.</param>
+        /// <returns>An ActionResult indicating the status.</returns>
+        [HttpPost("ClearCategory/{userId}")]
+        public ActionResult ClearCategory([FromRoute] string userId, [FromQuery] string? category, [FromQuery] bool favorites = false)
+        {
+            if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var userGuid)
+                || (string.IsNullOrEmpty(category) && !favorites))
+            {
+                return BadRequest("Invalid UserId or category");
+            }
+
+            if (!IsAuthorizedForUser(userId))
+            {
+                return Forbid();
+            }
+
+            if (NotificationManager.Instance == null)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "Manager not initialized.");
+            }
+
+            try
+            {
+                var user = _userManager.GetUserById(userGuid);
+                if (user == null)
+                {
+                    return NotFound();
+                }
+
+                var normalizedUserId = NormalizeId(userId);
+                var userStates = NotificationManager.Instance.Db.GetUserStates(normalizedUserId);
+                var view = FilterForUser(NotificationManager.Instance.GetRecentNotifications(), user, userId, userStates);
+                var ids = CategoryClearRules.Select(view.Filtered, view.FavoriteIds, category, favorites);
+                if (ids.Count > 0)
+                {
+                    NotificationManager.Instance.Db.BulkSetDismissed(normalizedUserId, ids);
+                    NotificationManager.Instance.IncrementUserStateVersion(normalizedUserId);
+                    InvalidateUserCache(normalizedUserId);
+                }
+
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "NotifySync: Error in ClearCategory for user {UserId}.", userId);
+                return StatusCode(500, "Internal error.");
+            }
+        }
+
+        /// <summary>
         /// Gets the list of recently deleted items (admin only, shown in config page).
         /// </summary>
         /// <param name="limit">Maximum number of records to return.</param>
@@ -747,6 +667,155 @@ namespace NotifySync
         }
 
         private static string NormalizeId(string userId) => IdHelper.NormalizeId(userId);
+
+        // What one account's bell may show, before the quota, with the ids it counts as
+        // favorites. The last two numbers only serve the debug log.
+        private (List<NotificationItem> Filtered, HashSet<string> FavoriteIds, int NotFound, int NotVisible) FilterForUser(
+            IEnumerable<NotificationItem> allNotifs,
+            User user,
+            string userId,
+            Dictionary<string, (bool IsRead, bool IsDismissed, DateTime? ReadAt)> userStates)
+        {
+            long clearedUntil = NotificationManager.Instance!.GetUserCleared(userId);
+
+            // A collection taken out of the settings keeps its rows in the database until the
+            // next regeneration: hidden here, with its tab, as soon as it is unchecked.
+            var monitoredCollections = CollectionRules.MonitoredSet(Plugin.Instance?.Configuration?.EnabledCollections);
+
+            var filtered = new List<NotificationItem>();
+            int filteredNotVisible = 0;
+            int itemNotFound = 0;
+
+            // Phase 1: cheap filters (no DB/library calls) to reduce N+1 impact
+            var candidates = new List<NotificationItem>();
+            foreach (var n in allNotifs)
+            {
+                userStates.TryGetValue(n.Id, out var state);
+                if (state.IsDismissed)
+                {
+                    continue;
+                }
+
+                if (n.DateCreated.ToUniversalTime().Ticks <= clearedUntil)
+                {
+                    continue;
+                }
+
+                if (CollectionRules.IsFromUnmonitoredCollection(n.Id, monitoredCollections))
+                {
+                    continue;
+                }
+
+                candidates.Add(n);
+            }
+
+            // Per-request favorites lookup: an item is "favorite" when the user
+            // favorited the item itself OR its parent series/album — marking the
+            // series is enough to light up all its episodes. The series check is
+            // cached so each unique series costs at most one extra lookup.
+            var favoriteIds = new HashSet<string>(StringComparer.Ordinal);
+            var seriesFavCache = new Dictionary<string, bool>(StringComparer.Ordinal);
+
+            // One admin switch for every favorite: with it off nothing is starred and the
+            // "Favorites" filter never appears. Music by a favorite artist counts too: the
+            // artists the user favorited are listed with one read-only query, on the first
+            // track met: reading each artist by name would go through GetArtist, which
+            // creates the artist item when the library has none.
+            bool favoritesOn = Plugin.Instance?.Configuration?.FavoritesInBell == true;
+            HashSet<string>? favoriteArtists = null;
+
+            // Phase 2: library lookups only on remaining candidates
+            foreach (var n in candidates)
+            {
+                // A collection notification carries a synthetic id — "col:{collection}:{item}" —
+                // and the real Jellyfin item in RealItemId. The string overload of GetItemById
+                // is `GetItemById(new Guid(id))`, so handing it the synthetic id threw
+                // FormatException and the catch below turned the WHOLE response into a 500:
+                // one monitored collection was enough to take the bell down for every user,
+                // permanently, because the row survives restarts. Never call it with an id
+                // that is not a GUID.
+                BaseItem? item = null;
+                if (IsResolvableId(n.RealItemId))
+                {
+                    item = _libraryManager.GetItemById(n.RealItemId);
+                }
+                else if (IsResolvableId(n.Id))
+                {
+                    item = _libraryManager.GetItemById(n.Id);
+                }
+
+                if (item == null)
+                {
+                    // Item was deleted from Jellyfin but the notification is still in DB.
+                    // We cannot enforce the visibility check on a missing item, so showing
+                    // the notification would leak its metadata (title, year, series, etc.)
+                    // to every user — including those who never had access to that library.
+                    // Skip orphans entirely.
+                    itemNotFound++;
+                    continue;
+                }
+
+                // IsVisibleStandalone, not IsVisible. IsVisible only weighs the parental rating
+                // and the tags; whether this user may open the library the item lives in is
+                // decided by IsVisibleStandalone — the rule Jellyfin itself applies before it
+                // hands an item to a user. With IsVisible, an account denied a library still
+                // found that library's new titles in its bell: measured on a production server,
+                // three restricted accounts received 137 to 402 such notifications, each one a
+                // 404 for that same account in Jellyfin.
+                if (!item.IsVisibleStandalone(user))
+                {
+                    filteredNotVisible++;
+                    continue;
+                }
+
+                if (IsStillResolving(n, item, NotificationManager.Instance!.FirstSeen(n.Id)))
+                {
+                    continue;
+                }
+
+                var userData = _userDataManager.GetUserData(user, item);
+                if (userData != null && userData.Played && !IsUpgradeSincePlay(n, userData))
+                {
+                    continue;
+                }
+
+                bool isFav = favoritesOn && userData?.IsFavorite == true;
+                // IsNullOrEmpty is not enough: rows written before 5.7.19 can hold an
+                // all-zeros GUID (an episode scanned before its series was linked), a
+                // non-empty string that GetItemById rejects with ArgumentException —
+                // which aborted the whole response during library scans.
+                if (favoritesOn && !isFav && IsResolvableId(n.SeriesId))
+                {
+                    if (!seriesFavCache.TryGetValue(n.SeriesId, out isFav))
+                    {
+                        var seriesItem = _libraryManager.GetItemById(n.SeriesId);
+                        isFav = seriesItem != null && _userDataManager.GetUserData(user, seriesItem)?.IsFavorite == true;
+                        seriesFavCache[n.SeriesId] = isFav;
+                    }
+                }
+
+                if (favoritesOn && !isFav && item is Audio track)
+                {
+                    favoriteArtists ??= FavoriteRules.NameSet(
+                        _libraryManager.GetItemList(new InternalItemsQuery(user)
+                        {
+                            IncludeItemTypes = new[] { BaseItemKind.MusicArtist },
+                            IsFavorite = true,
+                            Recursive = true,
+                        }).Select(a => a.Name));
+                    isFav = FavoriteRules.IsByFavoriteArtist(track.Artists.Concat(track.AlbumArtists), favoriteArtists);
+                }
+
+                if (isFav)
+                {
+                    favoriteIds.Add(n.Id);
+                }
+
+                filtered.Add(n);
+            }
+
+            return (filtered, favoriteIds, itemNotFound, filteredNotVisible);
+        }
 
         /// <summary>
         /// Position of each category in the admin's category list — the order the up and down

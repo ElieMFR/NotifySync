@@ -59,6 +59,19 @@ Check("EXG-013 administrator passes", AccessRules.IsAdministrator(adminCaller));
 Check("EXG-013 API key passes", AccessRules.IsAdministrator(apiKeyCaller));
 Check("EXG-013 anonymous is refused", !AccessRules.IsAdministrator(new ClaimsPrincipal(new ClaimsIdentity())));
 
+// Clearing a tab takes every title of it, past the quota the bell is sent.
+{
+    static NotificationItem Film(int i) => new NotificationItem { Id = "f" + i, Category = "Films", DateCreated = DateTime.UtcNow.AddMinutes(-i) };
+    var view = Enumerable.Range(0, 25).Select(Film).Append(new NotificationItem { Id = "s1", Category = "Séries", DateCreated = DateTime.UtcNow }).ToList();
+    var favs = new HashSet<string> { "f24", "s1" };
+    var cleared = CategoryClearRules.Select(view, favs, "Films", false);
+    Check("clearing a tab takes all its titles, past the quota", cleared.Count == 25 && cleared.Contains("f24"));
+    Check("clearing a tab leaves the other tabs", !cleared.Contains("s1"));
+    Check("clearing \"Favorites\" takes every favorite and nothing else", CategoryClearRules.Select(view, favs, null, true).OrderBy(x => x).SequenceEqual(new[] { "f24", "s1" }));
+    Check("an unknown tab clears nothing", CategoryClearRules.Select(view, favs, "Musique", false).Count == 0);
+    Check("no tab named clears nothing", CategoryClearRules.Select(view, favs, null, false).Count == 0);
+}
+
 // Collections: a card follows its collection through the settings and renames.
 var colA = Guid.NewGuid();
 var colB = Guid.NewGuid();

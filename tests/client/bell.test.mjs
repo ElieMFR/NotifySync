@@ -251,6 +251,95 @@ for (const tag of ['en-US', 'fr-FR', 'pt_BR', 'C', 'en-US@posix', 'xx-invalid-ta
 check('an underscore tag keeps its language', new Intl.DateTimeFormat(buildFormatters('fr_FR').time.resolvedOptions().locale).resolvedOptions().locale.startsWith('fr'));
 // The panel's background is a fixed dark glass: its text colour must not follow a light theme's dark text.
 check('panel sets its own light text colour (readable in a light theme)', /#notification-dropdown \{[^}]*color: rgba\(255,255,255,0\.87\)/.test(src));
+// Opening, closing and the tabs, cut out of client.js: nothing is marked read that was not on screen.
+const readCode = [grab('    const markVisibleAsRead', '    const fetchData'), grab('    const toggleDropdown', '    // ---- Bell installation')].join('\n');
+const mkPanel = ({ filter = 'All', data }) => {
+    const S = { marked: [], views: [], data, filter, answer: null };
+    const drop = { style: { display: '' } };
+    const els = { 'notification-dropdown': drop, 'notify-backdrop': { style: {} }, 'netflix-bell': { setAttribute() {} } };
+    const doc = { getElementById: id => els[id] || null, querySelector: () => null };
+    Object.assign(S, new Function('S', 'document', `let activeFilter = S.filter, currentData = S.data, allCards = S.data, lastRenderedHtml = null, lastFetchTime = 0, retryDelay = 0, panelOpenedAt = 0, tvFocusRow = null, tvFocusCard = null, eventsRegistered = true;
+        const unreadSeen = new Set(), recalculateNewStatus = () => {}, markReadOnServer = ids => S.marked.push(...ids), updateList = () => S.views.push(activeFilter), positionDropdown = () => {}, restoreTvFocus = () => {};
+        const fetchData = () => new Promise(done => { S.answer = done; }), closeDropdown = () => { document.getElementById('notification-dropdown').style.display = 'none'; };
+        ${readCode};
+        return { toggle: toggleDropdown, pick: typeof selectFilter === 'function' ? selectFilter : (f) => { activeFilter = f; updateList(); } };`)(S, doc));
+    S.reply = async () => { S.answer(); await new Promise(r => setImmediate(r)); };
+    return S;
+};
+const unread = (Id, Category) => ({ Id, Category, IsRead: false });
+{
+    const p = mkPanel({ filter: 'Series', data: [unread('s1', 'Series'), unread('m1', 'Movies')] });
+    p.toggle(); await p.reply();
+    check('opening after a tab was left selected shows every new title', p.views[0] === 'All' && p.marked.includes('m1'));
+}
+{
+    const data = [unread('s1', 'Series')];
+    const p = mkPanel({ data });
+    p.toggle(); p.pick('Series'); data.push(unread('m1', 'Movies')); await p.reply();
+    check('a title arriving outside the open tab stays unread', p.marked.includes('s1') && !p.marked.includes('m1'));
+    p.pick('All');
+    check('going back to "All" marks it read', p.marked.includes('m1'));
+}
+{
+    const p = mkPanel({ data: [{ Id: 'e1', Category: 'Series', IsRead: false, IsFavorite: true }, unread('m1', 'Movies')] });
+    p.toggle(); p.pick('__fav'); p.marked.length = 0; p.data.push(unread('m2', 'Movies')); await p.reply();
+    check('in "Favorites" a new title that is no favorite stays unread', !p.marked.includes('m2'));
+}
+{
+    const p = mkPanel({ data: [unread('m1', 'Movies')] });
+    p.toggle(); p.toggle(); await p.reply();
+    check('a bell closed before the server answered marks nothing read', p.marked.length === 0);
+    p.toggle(); await p.reply();
+    check('the next opening marks it read', p.marked.includes('m1'));
+}
+// Clearing a tab: the server keeps more titles than it sends, and none of them may step up.
+const clearCode = grab('    const clearCategoryNotifications', '    // Takes one card out');
+const clearTab = async (tab, { oldServer = false } = {}) => {
+    const kept = Array.from({ length: 25 }, (_, i) => ({ Id: 'f' + i, Category: 'Movies', IsFavorite: i % 2 === 0 })).concat([{ Id: 's1', Category: 'Series', IsFavorite: false }]);
+    const gone = new Set();
+    const view = () => { const left = kept.filter(i => !gone.has(i.Id)); return left.filter(i => i.Category === 'Movies').slice(0, 10).concat(left.filter(i => i.Category !== 'Movies')); };
+    const S = { cards: view(), bulk: ids => { ids.forEach(id => gone.add(id)); return true; } };
+    S.fetch = async (url) => {
+        const u = new URL(url, 'http://server');
+        if (oldServer || !u.pathname.startsWith('/NotifySync/ClearCategory/')) return { ok: false, status: 404 };
+        kept.filter(i => u.searchParams.get('favorites') === 'true' ? i.IsFavorite : i.Category === u.searchParams.get('category')).forEach(i => gone.add(i.Id));
+        return { ok: true, status: 200 };
+    };
+    const run = new Function('S', `let allCards = S.cards, currentData = S.cards, activeFilter = 'All', lastFetchTime = 0;
+        const getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => null }, recalculateNewStatus = () => {}, updateList = () => {};
+        const bulkDismissOnServer = async ids => S.bulk(ids), fetch = S.fetch; ${clearCode}; return clearCategoryNotifications;`)(S);
+    await run(tab);
+    return view();
+};
+check('clearing a tab leaves none of its older titles to come back', !(await clearTab('Movies')).some(i => i.Category === 'Movies'));
+check('clearing a tab leaves the other tabs alone', (await clearTab('Movies')).some(i => i.Id === 's1'));
+check('clearing "Favorites" leaves no older favorite to come back', !(await clearTab('__fav')).some(i => i.IsFavorite));
+check('against a server without that route, the titles on screen are still cleared', !(await clearTab('Movies', { oldServer: true })).some(i => i.Category === 'Movies' && Number(i.Id.slice(1)) < 10));
+// TV: after a redraw the focus stays on the same title, not on the same rank.
+const keysOf = grab('    const isTvLayout', '    // syncOnly');
+const mkTv = () => {
+    const S = { els: [], active: null, handler: null };
+    const drop = { style: { display: 'flex' }, contains: x => S.els.indexOf(x) !== -1, querySelectorAll: sel => sel.indexOf('.hero-section') === 0 ? S.els : [] };
+    const doc = { documentElement: { classList: { contains: () => true } }, getElementById: id => id === 'notification-dropdown' ? drop : null, get activeElement() { return S.active; } };
+    const restore = new Function('window', 'document', 'closeDropdown', keysOf + '; return restoreTvFocus;')({ addEventListener: (t, fn) => { S.handler = fn; } }, doc, () => {});
+    const card = (id) => ({ id, classList: { contains: c => c === 'dropdown-item' }, contains(x) { return x === this; }, focus() { S.active = this; }, scrollIntoView() {}, querySelector: sel => sel === '[data-dismiss]' ? { dataset: { dismiss: id } } : null });
+    S.draw = (...ids) => { S.els = ids.map(card); S.active = null; restore(drop); return S.active && S.active.id; };
+    S.down = () => { S.handler({ keyCode: 40, preventDefault() {}, stopImmediatePropagation() {} }); return S.active.id; };
+    return S;
+};
+{
+    const tv = mkTv(); tv.draw('a', 'b', 'c'); tv.down();
+    check('TV, a new card on top: the focus stays on the same title', tv.draw('n', 'a', 'b', 'c') === 'b');
+}
+{
+    const tv = mkTv(); tv.draw('a', 'b', 'c'); tv.down();
+    check('TV, the focused card gone: the focus takes its place', tv.draw('a', 'c') === 'c');
+    check('TV, and then follows that title', tv.draw('n', 'a', 'c') === 'c');
+}
+{
+    const tv = mkTv(); tv.draw('a', 'b');
+    check('TV, before any move the focus stays on the first card', tv.draw('n', 'a', 'b') === 'n');
+}
 api.setData([]);
 console.log(fail ? fail + ' test(s) failed.' : 'All tests passed.');
 process.exit(fail ? 1 : 0);

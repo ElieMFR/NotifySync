@@ -527,6 +527,14 @@
             if (!success) return;
         }
 
+        // The server keeps more titles than it sends: it takes the rest of the tab itself, or
+        // the older ones would step up on the next refresh. A server without this route still
+        // got the titles above.
+        const tab = category === '__fav' ? 'favorites=true' : `category=${encodeURIComponent(category)}`;
+        try {
+            await fetch(serverUrl(`/NotifySync/ClearCategory/${userId}?${tab}`), { method: 'POST', headers: getAuthHeaders() });
+        } catch (e) { }
+
         // Remove from local data
         currentData = currentData.filter(i => !matches(i));
         localStorage.setItem(nsKey('data'), JSON.stringify(currentData)); localStorage.setItem(nsKey('data-ts'), Date.now().toString());
@@ -577,20 +585,32 @@
         updateBadge();
     };
 
-    // Marks everything currently in the list as read on the server and clears the bell
-    // counter. Called whenever the dropdown is open — on explicit open AND when a late
-    // fetch fills an already-open dropdown, so items that arrived after the click still
-    // get marked read instead of lingering in the counter.
+    // Marks what the open panel shows as read on the server and updates the bell counter.
+    // Called on explicit open, when a late fetch fills an already-open dropdown (so items
+    // that arrived after the click don't linger in the counter) and on a tab change.
+    // A closed panel shows nothing, and a tab only its own titles: the rest stays unread.
     const markVisibleAsRead = () => {
+        const drop = document.getElementById('notification-dropdown');
+        if (!drop || drop.style.display !== 'flex') return;
+        // "Favorites" is picked card by card: a card shows all of its members.
+        const favIds = new Set();
+        if (activeFilter === '__fav') allCards.filter(c => c.IsFavorite).forEach(c => (c.MemberIds || [c.Id]).forEach(id => favIds.add(id)));
+        const onScreen = (i) => activeFilter === 'All' || (activeFilter === '__fav' ? favIds.has(i.Id) : i.Category === activeFilter);
         const unreadIds = [];
         currentData.forEach(i => {
-            if (!i.IsRead) { i.IsRead = true; unreadSeen.add(i.Id); unreadIds.push(i.Id); }
+            if (!i.IsRead && onScreen(i)) { i.IsRead = true; unreadSeen.add(i.Id); unreadIds.push(i.Id); }
         });
         if (unreadIds.length > 0) {
-            const badge = document.querySelector('.ns-badge');
-            if (badge) badge.classList.remove('visible');
+            recalculateNewStatus();
             markReadOnServer(unreadIds);
         }
+    };
+
+    const selectFilter = (filter) => {
+        activeFilter = filter;
+        const drop = document.getElementById('notification-dropdown');
+        if (drop) updateList(drop);
+        markVisibleAsRead();
     };
 
     const fetchData = async () => {
@@ -847,6 +867,8 @@
         return rows;
     };
     let tvFocusRow = null; // null = the first card, where the bell opens
+    let tvFocusCard = null; // the card chosen with the arrows, found again after a redraw
+    const tvCardId = (el) => { const x = el && el.querySelector ? el.querySelector('[data-dismiss]') : null; return x ? x.dataset.dismiss : null; };
     let panelOpenedAt = 0; // when the panel last opened, to tell a held OK's echo from a choice
     const focusTv = (el) => {
         if (!el) return;
@@ -864,15 +886,18 @@
         return i;
     };
 
-    // A redraw replaces the elements under the focus: put it back on the same row, or the
-    // nearest one left.
+    // A redraw replaces the elements under the focus: put it back on the same card, wherever
+    // it moved, else on the same row or the nearest one left.
     const restoreTvFocus = (drop) => {
         if (!drop || drop.style.display !== 'flex' || !isTvLayout() || drop.contains(document.activeElement)) return;
         const rows = tvRows(drop);
         if (!rows.length) return;
         const first = rows.length > 1 && rows[0].length > 1 ? 1 : 0;
-        const row = rows[tvRestoreIndex(rows, tvFocusRow, first)];
-        focusTv(row.find(p => p.classList.contains('active')) || row[0]);
+        const same = tvFocusCard ? rows.findIndex(r => tvCardId(r[0]) === tvFocusCard) : -1;
+        const to = same !== -1 ? same : tvRestoreIndex(rows, tvFocusRow, first);
+        // Once the arrows have moved, the card that takes the focus is the one to follow.
+        if (tvFocusRow !== null) { tvFocusRow = to; tvFocusCard = tvCardId(rows[to][0]); }
+        focusTv(rows[to].find(p => p.classList.contains('active')) || rows[to][0]);
     };
 
     // Outside TV mode the panel is a dialog: Escape closes it and gives the focus back to the
@@ -930,6 +955,7 @@
         const to = r + (key === 40 ? 1 : -1);
         if (!rows[to]) return;
         tvFocusRow = to;
+        tvFocusCard = tvCardId(rows[to][0]);
         focusTv(rows[to].find(p => p.classList.contains('active')) || rows[to][0]);
     }, true);
 
@@ -1210,7 +1236,7 @@
             document.body.appendChild(drop);
 
             if (!eventsRegistered) {
-                document.addEventListener('ns-filter', (e) => { activeFilter = e.detail; const d = document.getElementById('notification-dropdown'); if (d) updateList(d); });
+                document.addEventListener('ns-filter', (e) => { selectFilter(e.detail); });
                 document.addEventListener('ns-clearall', () => { clearAllNotifications(); });
                 document.addEventListener('ns-clearcat', (e) => { clearCategoryNotifications(e.detail); });
                 document.addEventListener('ns-navigate', (e) => {
@@ -1335,6 +1361,9 @@
             // which it simply did not show. Now the list is there at once, or "Loading…"
             // when there is genuinely nothing yet, and the response only redraws if it
             // actually differs.
+            // Every opening starts on "All": a tab left selected the last time would hide
+            // what has arrived since.
+            activeFilter = 'All';
             updateList(drop);
             fetchData().then(() => {
                 updateList(drop);
@@ -1347,6 +1376,7 @@
             if (bellBtn) bellBtn.setAttribute('aria-expanded', 'true');
             panelOpenedAt = Date.now();
             tvFocusRow = null;
+            tvFocusCard = null;
             restoreTvFocus(drop);
         } else { closeDropdown(); }
     };
