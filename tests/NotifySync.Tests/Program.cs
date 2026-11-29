@@ -30,16 +30,8 @@ static ClaimsPrincipal Caller(string name, string role, Guid userId, bool apiKey
 var alice = Guid.NewGuid();
 var bob = Guid.NewGuid();
 var admin = Guid.NewGuid();
-Guid? ByName(string name) => name switch
-{
-    "alice" => alice,
-    "bob" => bob,
-    "admin" => admin,
-    _ => null,
-};
-
 UserAccess Access(ClaimsPrincipal caller, Guid requested)
-    => AccessRules.CheckUserAccess(caller, requested.ToString("N"), ByName, out _);
+    => AccessRules.CheckUserAccess(caller, requested.ToString("N"), out _);
 
 var aliceCaller = Caller("alice", "User", alice, false);
 var adminCaller = Caller("admin", "Administrator", admin, false);
@@ -47,11 +39,19 @@ var apiKeyCaller = Caller(string.Empty, "Administrator", Guid.Empty, true);
 
 // EXG-012: a bell route answers for the caller's own account, or for any as an administrator.
 Check("EXG-012 account reads its own bell", Access(aliceCaller, alice) == UserAccess.Allowed);
-Check("EXG-012 account reads its own bell, id with dashes", AccessRules.CheckUserAccess(aliceCaller, alice.ToString("D"), ByName, out _) == UserAccess.Allowed);
+Check("EXG-012 account reads its own bell, id with dashes", AccessRules.CheckUserAccess(aliceCaller, alice.ToString("D"), out _) == UserAccess.Allowed);
 Check("EXG-012 account cannot read another account's bell", Access(aliceCaller, bob) == UserAccess.Denied);
 Check("EXG-012 administrator reads any bell", Access(adminCaller, bob) == UserAccess.Allowed);
 Check("EXG-012 API keys are not supported", Access(apiKeyCaller, alice) == UserAccess.NoIdentity);
-Check("EXG-012 unknown name is refused", Access(Caller("ghost", "User", Guid.NewGuid(), false), bob) == UserAccess.UnknownUser);
+var noId = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, bob.ToString("N")) }, "Custom"));
+Check("EXG-012 a request without an account id is refused, whatever its name", Access(noId, bob) == UserAccess.NoIdentity);
+// A user name is free text: it must never stand for an account id.
+foreach (var format in new[] { "N", "D" })
+{
+    var renamed = Caller(bob.ToString(format), "User", alice, false);
+    Check($"EXG-012 a name shaped like another account's id ({format}) opens nothing", Access(renamed, bob) == UserAccess.Denied);
+    Check($"EXG-012 that account still reads its own bell ({format})", Access(renamed, alice) == UserAccess.Allowed);
+}
 
 // EXG-013: the admin routes (Refresh, ScanCollections, DeletedItems).
 Check("EXG-013 account is not an administrator", !AccessRules.IsAdministrator(aliceCaller));

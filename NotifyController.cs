@@ -913,16 +913,13 @@ namespace NotifySync
 
         private bool IsAuthorizedForUser(string userId)
         {
-            var access = AccessRules.CheckUserAccess(User, userId, name => _userManager.GetUserByName(name)?.Id, out var currentUserId);
+            var access = AccessRules.CheckUserAccess(User, userId, out var currentUserId);
             switch (access)
             {
                 case UserAccess.Allowed:
                     return true;
                 case UserAccess.NoIdentity:
                     _logger.LogWarning("NotifySync: No user identity found in the request principal.");
-                    return false;
-                case UserAccess.UnknownUser:
-                    _logger.LogWarning("NotifySync: Unable to resolve username '{Username}'.", currentUserId);
                     return false;
                 default:
                     _logger.LogWarning("NotifySync: Authorization denied. Current: {Current}, Requested: {Requested}.", currentUserId, userId);
