@@ -541,9 +541,7 @@
         localStorage.removeItem(nsKey('etag'));
         lastFetchTime = 0;
         recalculateNewStatus();
-        activeFilter = 'All';
-        const drop = document.getElementById('notification-dropdown');
-        if (drop) updateList(drop);
+        selectFilter('All');
     };
 
     // Takes one card out of the open list without rebuilding it. A full re-render rewrites

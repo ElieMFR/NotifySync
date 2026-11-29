@@ -306,7 +306,7 @@ const clearTab = async (tab, { oldServer = false } = {}) => {
         return { ok: true, status: 200 };
     };
     const run = new Function('S', `let allCards = S.cards, currentData = S.cards, activeFilter = 'All', lastFetchTime = 0;
-        const getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => null }, recalculateNewStatus = () => {}, updateList = () => {};
+        const getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => null }, recalculateNewStatus = () => {}, selectFilter = () => {};
         const bulkDismissOnServer = async ids => S.bulk(ids), fetch = S.fetch; ${clearCode}; return clearCategoryNotifications;`)(S);
     await run(tab);
     return view();
@@ -315,6 +315,21 @@ check('clearing a tab leaves none of its older titles to come back', !(await cle
 check('clearing a tab leaves the other tabs alone', (await clearTab('Movies')).some(i => i.Id === 's1'));
 check('clearing "Favorites" leaves no older favorite to come back', !(await clearTab('__fav')).some(i => i.IsFavorite));
 check('against a server without that route, the titles on screen are still cleared', !(await clearTab('Movies', { oldServer: true })).some(i => i.Category === 'Movies' && Number(i.Id.slice(1)) < 10));
+{
+    // The panel goes back to "All" after the clear: what it then shows has been seen.
+    const S = { marked: [], data: [unread('m1', 'Movies')] };
+    const drop = { style: { display: 'flex' } };
+    const p = new Function('S', 'drop', `let activeFilter = 'Movies', currentData = S.data, allCards = S.data, lastFetchTime = 0;
+        const unreadSeen = new Set(), recalculateNewStatus = () => {}, markReadOnServer = ids => S.marked.push(...ids), updateList = () => {};
+        const getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => drop };
+        const bulkDismissOnServer = async () => true, fetch = async () => ({ ok: true });
+        ${grab('    const markVisibleAsRead', '    const fetchData')}
+        ${clearCode};
+        return { clear: clearCategoryNotifications, add: i => currentData.push(i) };`)(S, drop);
+    p.add(unread('s1', 'Series'));
+    await p.clear('Movies');
+    check('after a tab is cleared, the titles then shown in "All" are marked read', S.marked.includes('s1'));
+}
 // TV: after a redraw the focus stays on the same title, not on the same rank.
 const keysOf = grab('    const isTvLayout', '    // syncOnly');
 const mkTv = () => {
