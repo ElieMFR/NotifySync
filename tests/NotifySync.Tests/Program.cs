@@ -232,5 +232,20 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("a library refresh does not", !CollectionRules.IsManualEdit(ItemUpdateType.MetadataImport) && !CollectionRules.IsManualEdit(ItemUpdateType.MetadataDownload) && !CollectionRules.IsManualEdit(ItemUpdateType.None));
 }
 
+// Removing a folder named like many others ("videos") must not take the cards, or the new titles,
+// of every folder of that name: it took 26 cards of a library that had not moved.
+{
+    var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+    var gone = new[] { new DeletedFolder("/temp/trial/videos", "Folder") };
+    var card = new NotificationItem { Id = "a", FilePath = "/home/u/Videos/a.mp4" };
+    Check("an old card in another folder of the same name stays", !MediaChangeDetector.IsTwinFromDeletedFolder(card, gone, null, now, out _) && !MediaChangeDetector.IsTwinFromDeletedFolder(card, gone, now.AddMinutes(-31), now, out _));
+    Check("a copy that has just arrived is still recognised as moved", MediaChangeDetector.IsTwinFromDeletedFolder(card, gone, now.AddMinutes(-1), now, out var from) && from == "/temp/trial/videos");
+    Check("an upgrade is never taken for a moved copy", !MediaChangeDetector.IsTwinFromDeletedFolder(new NotificationItem { Id = "b", FilePath = "/home/u/Videos/b.mp4", IsUpgrade = true }, gone, now, now, out _));
+    Check("a folder still on disk has not moved: nothing new is silenced for it", MediaChangeDetector.FoldersThatLeft(gone, _ => true).Length == 0);
+    Check("a folder gone from disk can still explain a move", MediaChangeDetector.FoldersThatLeft(gone, _ => false).Length == 1);
+    var series = new[] { new DeletedFolder("/tv/Show (2020)", "Series") };
+    Check("a series folder left behind still explains a move", MediaChangeDetector.FoldersThatLeft(series, _ => true).Length == 1);
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;

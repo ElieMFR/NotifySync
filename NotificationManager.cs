@@ -792,7 +792,7 @@ namespace NotifySync
                 // relocated. If its episodes were re-added first, their notifications already
                 // exist and this is the last chance to recognise them.
                 var goneFolder = trackMoves && isFolderItem && !string.IsNullOrEmpty(e.Item.Path)
-                    ? new[] { new DeletedFolder(e.Item.Path!, e.Item.GetType().Name) }
+                    ? MediaChangeDetector.FoldersThatLeft(new[] { new DeletedFolder(e.Item.Path!, e.Item.GetType().Name) }, Directory.Exists)
                     : Array.Empty<DeletedFolder>();
 
                 // The removed item's own notification, and the copies already re-added elsewhere.
@@ -815,7 +815,7 @@ namespace NotifySync
                     {
                         twins.Add(n);
                     }
-                    else if (!n.IsUpgrade && MediaChangeDetector.CameFromDeletedFolder(n.FilePath, goneFolder, out var leftFolder))
+                    else if (MediaChangeDetector.IsTwinFromDeletedFolder(n, goneFolder, FirstSeen(n.Id), DateTime.UtcNow, out var leftFolder))
                     {
                         folderTwins.Add((n, leftFolder));
                     }
@@ -1280,7 +1280,7 @@ namespace NotifySync
                 // Fetched once for the whole batch: a scan can hand us hundreds of adds and
                 // this list changes only when a folder disappears.
                 var deletedFolders = Plugin.Instance?.Configuration?.EnableDeletedTracking == true
-                    ? _db.GetDeletedFolderPathsSince(MoveCandidateCutoffUtc())
+                    ? MediaChangeDetector.FoldersThatLeft(_db.GetDeletedFolderPathsSince(MoveCandidateCutoffUtc()), Directory.Exists)
                     : Array.Empty<DeletedFolder>();
 
                 while (_eventBuffer.TryDequeue(out var item))

@@ -357,6 +357,35 @@ namespace NotifySync
         }
 
         /// <summary>
+        /// The removed containers that can explain a move. A plain folder is recognised by its
+        /// own name only, often a common one ("videos"), and Jellyfin also reports it when a
+        /// library is taken away while its files stay where they were: still on disk, it has
+        /// not moved. Series, season and music folders are kept as reported.
+        /// </summary>
+        /// <param name="folders">Containers removed recently.</param>
+        /// <param name="exists">Whether a directory is still on disk.</param>
+        /// <returns>The containers to match paths against.</returns>
+        internal static DeletedFolder[] FoldersThatLeft(DeletedFolder[] folders, Func<string, bool> exists)
+            => Array.FindAll(folders, f => !string.Equals(f.Type, "Folder", StringComparison.Ordinal) || !exists(f.Path));
+
+        /// <summary>
+        /// True when a card already held is the new copy of a title whose folder is being
+        /// removed: it must have just arrived. An older card only shares a folder name with the
+        /// removed one, and dropping it would empty the bell of titles that never moved.
+        /// </summary>
+        /// <param name="card">A notification held.</param>
+        /// <param name="gone">The container being removed.</param>
+        /// <param name="firstSeen">When the card reached the list in this session, or null.</param>
+        /// <param name="now">The current moment, in UTC.</param>
+        /// <param name="matched">The folder that matched.</param>
+        /// <returns><c>true</c> when this card is the tail of a move.</returns>
+        internal static bool IsTwinFromDeletedFolder(NotificationItem card, DeletedFolder[] gone, DateTime? firstSeen, DateTime now, out string matched)
+        {
+            matched = string.Empty;
+            return !card.IsUpgrade && IsFreshArrival(firstSeen, now) && CameFromDeletedFolder(card.FilePath, gone, out matched);
+        }
+
+        /// <summary>
         /// The name of the folder a movie file sits in, when that name identifies the movie: it carries
         /// a year ("Title (2002)") or a provider id ("{tmdb-11544}", "[tmdbid-11544]"). Radarr and Jellyfin
         /// keep that folder across a replacement even when Jellyfin names or dates the movie differently
