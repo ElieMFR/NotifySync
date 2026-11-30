@@ -14,6 +14,8 @@
     let eventsRegistered = false;
     let lastPulseTime = 0;
     let previousDataIds = new Set();
+    // The account the list in memory belongs to.
+    let dataOwner = null;
     let lazyImageObserver = null;
     // The HTML we last drew into the list. updateList used to compare against
     // container.innerHTML read back from the DOM, which never matches what was written:
@@ -618,6 +620,7 @@
         const now = Date.now();
         if (now - lastFetchTime < 3000) return;
 
+        forgetOtherAccount();
         const userId = getUserId();
         if (!userId) {
             // No user ID yet (e.g. not logged in fully), retry with backoff
@@ -628,12 +631,19 @@
         }
 
         isFetching = true;
+        // The account changed while the server was answering: ask again for the new one.
+        const askAgain = () => {
+            lastFetchTime = 0;
+            if (pollTimeout) clearTimeout(pollTimeout);
+            pollTimeout = setTimeout(fetchData, 50);
+        };
         try {
             const lastEtag = localStorage.getItem(nsKey('etag')) || '';
             const headers = getAuthHeaders();
             if (lastEtag) headers['If-None-Match'] = lastEtag;
 
             const res = await fetch(serverUrl(`/NotifySync/Data?userId=${userId}`), { headers: headers });
+            if (getUserId() !== userId) { askAgain(); return; }
 
             if (res.status === 304 && currentData.length === 0 && !firstLoadDone) {
                 // "Nothing changed" only means something if we still hold what it refers to.
@@ -658,6 +668,7 @@
             }
             else if (res.ok) {
                 const json = await res.json();
+                if (getUserId() !== userId) { askAgain(); return; }
                 // Detect new items for pulse animation
                 const newIds = new Set(json.map(i => i.Id));
                 const hasNewItems = json.some(i => !previousDataIds.has(i.Id));
@@ -706,7 +717,28 @@
         } finally { isFetching = false; }
     };
 
+    // A sign-out and a sign-in keep this page: without this, the next account would be shown
+    // the previous one's list until the server answered, or for good on a "not modified".
+    const forgetOtherAccount = () => {
+        const userId = getUserId();
+        if (!userId || userId === dataOwner) return;
+        const changed = dataOwner !== null;
+        dataOwner = userId;
+        if (!changed) return;
+        currentData = [];
+        groupedData = [];
+        allCards = [];
+        previousDataIds = new Set();
+        unreadSeen.clear();
+        activeFilter = 'All';
+        firstLoadDone = false;
+        lastFetchTime = 0;
+        lastRenderedHtml = null;
+        updateBadge();
+    };
+
     const loadFromCache = () => {
+        forgetOtherAccount();
         try {
             // Check TTL (1 hour max)
             const cachedTime = parseInt(localStorage.getItem(nsKey('data-ts')) || '0');
@@ -1361,6 +1393,7 @@
             // actually differs.
             // Every opening starts on "All": a tab left selected the last time would hide
             // what has arrived since.
+            forgetOtherAccount();
             activeFilter = 'All';
             updateList(drop);
             fetchData().then(() => {

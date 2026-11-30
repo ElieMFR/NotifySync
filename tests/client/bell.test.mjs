@@ -69,11 +69,12 @@ const fcode = [grab('    const clearAllNotifications', '    const clearCategoryN
 const mkFetch = (res) => {
     const store = new Map(); const calls = [];
     const ls = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
-    const f = new Function('S', `let isFetching = false, lastFetchTime = 0, firstLoadDone = S.firstLoadDone, currentData = S.currentData, groupedData = [], allCards = [], previousDataIds = new Set(), pollTimeout = null, retryDelay = 2000, lastPulseTime = 0;
+    const f = new Function('S', `let isFetching = false, lastFetchTime = 0, firstLoadDone = S.firstLoadDone, currentData = S.currentData, groupedData = [], allCards = [], previousDataIds = new Set(), pollTimeout = null, retryDelay = 2000, lastPulseTime = 0, dataOwner = null, activeFilter = 'All', lastRenderedHtml = null;
+        const unreadSeen = new Set();
         const localStorage = S.ls, document = { getElementById: () => null, querySelector: () => null }, setTimeout = (fn, ms) => { S.calls.push('retry'); return 1; }, clearTimeout = () => {};
-        const nsKey = k => 'ns-' + k, getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), updateBadge = () => {}, updateList = () => {}, markVisibleAsRead = () => {}, recalculateNewStatus = () => {};
-        const fetch = async () => S.res; ${fcode}; return { resetThrottle: () => { lastFetchTime = 0; }, fetchData, clearAllNotifications, get firstLoadDone() { return firstLoadDone; } };`);
-    const S = { ls, calls, res, firstLoadDone: false, currentData: [] };
+        const nsKey = k => 'ns-' + k, getUserId = () => S.user, serverUrl = p => p, getAuthHeaders = () => ({}), updateBadge = () => {}, updateList = () => {}, markVisibleAsRead = () => {}, recalculateNewStatus = () => {};
+        const fetch = async () => { if (S.during) S.during(); return S.res; }; ${fcode}; return { resetThrottle: () => { lastFetchTime = 0; }, fetchData, clearAllNotifications, get firstLoadDone() { return firstLoadDone; }, get data() { return currentData; } };`);
+    const S = { ls, calls, res, firstLoadDone: false, currentData: [], user: 'u1', during: null };
     return { store, calls, S, api: f(S) };
 };
 {
@@ -91,6 +92,21 @@ const mkFetch = (res) => {
     r3.store.set('ns-data', '[{"Id":"a"}]'); r3.store.set('ns-data-ts', '1'); r3.store.set('ns-etag', '"x"');
     await r3.api.clearAllNotifications();
     check('Clear also empties the stored list', !r3.store.has('ns-data') && !r3.store.has('ns-data-ts') && !r3.store.has('ns-etag'));
+}
+// Another account signs in on the same page: nothing of the previous one's bell stays.
+{
+    const list = (id) => ({ status: 200, ok: true, json: async () => [{ Id: id }], headers: { get: () => '"' + id + '"' } });
+    const r = mkFetch(list('of-u1'));
+    await r.api.fetchData();
+    r.S.user = 'u2'; r.api.resetThrottle(); r.calls.length = 0;
+    r.S.res = { status: 304, ok: false, headers: { get: () => null } };
+    await r.api.fetchData();
+    check('after an account change, the previous list is dropped and asked again', r.api.data.length === 0 && r.calls.includes('retry'));
+    const r2 = mkFetch(list('of-u1'));
+    r2.S.during = () => { r2.S.user = 'u2'; };
+    await r2.api.fetchData();
+    check('a list that arrives after the account changed is ignored', r2.api.data.length === 0 && !r2.store.has('ns-data') && r2.calls.includes('retry'));
+    check('opening the panel forgets another account before drawing', /forgetOtherAccount\(\);\s+activeFilter = 'All';\s+updateList\(drop\);/.test(src));
 }
 // TV: the remote's focus after the last card goes, and syntax the Chromium 56 of older TVs rejects.
 const restore = new Function(grab('    const tvRestoreIndex', '    // A redraw replaces the elements') + '; return tvRestoreIndex;')();
@@ -259,6 +275,7 @@ const mkPanel = ({ filter = 'All', data }) => {
     const els = { 'notification-dropdown': drop, 'notify-backdrop': { style: {} }, 'netflix-bell': { setAttribute() {} } };
     const doc = { getElementById: id => els[id] || null, querySelector: () => null };
     Object.assign(S, new Function('S', 'document', `let activeFilter = S.filter, currentData = S.data, allCards = S.data, lastRenderedHtml = null, lastFetchTime = 0, retryDelay = 0, panelOpenedAt = 0, tvFocusRow = null, tvFocusCard = null, eventsRegistered = true;
+        const forgetOtherAccount = () => {};
         const unreadSeen = new Set(), recalculateNewStatus = () => {}, markReadOnServer = ids => S.marked.push(...ids), updateList = () => S.views.push(activeFilter), positionDropdown = () => {}, restoreTvFocus = () => {};
         const fetchData = () => new Promise(done => { S.answer = done; }), closeDropdown = () => { document.getElementById('notification-dropdown').style.display = 'none'; };
         ${readCode};
