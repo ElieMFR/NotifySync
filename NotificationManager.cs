@@ -958,6 +958,12 @@ namespace NotifySync
 
         private void OnItemUpdated(object? sender, ItemChangeEventArgs e)
         {
+            // Before the type filter: a tag on a series or on a collection hides titles too.
+            if (CollectionRules.IsManualEdit(e.UpdateReason))
+            {
+                Interlocked.Increment(ref _versionCounter);
+            }
+
             if (e.Item == null || (e.Item.GetType().Name != "Movie" && e.Item.GetType().Name != "Episode" && e.Item.GetType().Name != "Audio"))
             {
                 return;

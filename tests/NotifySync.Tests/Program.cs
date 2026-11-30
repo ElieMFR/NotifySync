@@ -225,5 +225,12 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("a collection card whose collection cannot be read is left out", CollectionRules.IsFromHiddenCollection("col:garbage", _ => true));
 }
 
+// Blocking a title is an edit by hand: the cached views must be rebuilt then.
+{
+    Check("an edit by hand rebuilds the views", CollectionRules.IsManualEdit(ItemUpdateType.MetadataEdit));
+    Check("an edit by hand that also saves images rebuilds the views", CollectionRules.IsManualEdit(ItemUpdateType.MetadataEdit | ItemUpdateType.ImageUpdate));
+    Check("a library refresh does not", !CollectionRules.IsManualEdit(ItemUpdateType.MetadataImport) && !CollectionRules.IsManualEdit(ItemUpdateType.MetadataDownload) && !CollectionRules.IsManualEdit(ItemUpdateType.None));
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;

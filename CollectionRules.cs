@@ -163,6 +163,16 @@ namespace NotifySync
         }
 
         /// <summary>
+        /// True for a change made by hand in Jellyfin. Tags and parental rating, which decide
+        /// what an account may see, are not part of a notification: after such an edit, on a
+        /// title, its series or a collection, every cached view has to be rebuilt.
+        /// </summary>
+        /// <param name="reason">Why Jellyfin reports the item as updated.</param>
+        /// <returns><c>true</c> for an edit by hand.</returns>
+        internal static bool IsManualEdit(MediaBrowser.Controller.Library.ItemUpdateType reason)
+            => (reason & MediaBrowser.Controller.Library.ItemUpdateType.MetadataEdit) != 0;
+
+        /// <summary>
         /// The collections the settings monitor, as ids.
         /// </summary>
         /// <param name="enabledCollections">The ids as stored in the settings.</param>
