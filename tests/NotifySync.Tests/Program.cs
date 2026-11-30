@@ -188,5 +188,14 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     try { Directory.Delete(dbDir, true); } catch { /* the pooled connection may still hold the file */ }
 }
 
+// The late recovery of an upgrade is for a title that has just arrived: on an older card, a deleted
+// duplicate of the same name turned the kept copy into a false "upgrade".
+{
+    var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+    Check("an upgrade is recovered on a card that has just arrived", MediaChangeDetector.IsFreshArrival(now.AddMinutes(-4), now));
+    Check("an upgrade is not recovered on a card older than 30 minutes", !MediaChangeDetector.IsFreshArrival(now.AddMinutes(-31), now));
+    Check("an upgrade is not recovered on a card loaded at startup", !MediaChangeDetector.IsFreshArrival(null, now));
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;

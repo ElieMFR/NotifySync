@@ -1023,7 +1023,7 @@ namespace NotifySync
                                     updatedNotif.Name);
                             }
                         }
-                        else if (!existing.IsUpgrade)
+                        else if (!existing.IsUpgrade && MediaChangeDetector.IsFreshArrival(FirstSeen(existing.Id), DateTime.UtcNow))
                         {
                             // ProcessBuffer may have missed a deletion match at ItemAdded
                             // time (e.g. null SeriesName before metadata was filled in).

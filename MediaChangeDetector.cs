@@ -490,6 +490,17 @@ namespace NotifySync
         }
 
         /// <summary>
+        /// True while a card is new enough for a metadata refresh to still recover the upgrade
+        /// or move that the add path missed. On an older card, a deleted duplicate of the same
+        /// title would announce an upgrade of a file that never changed.
+        /// </summary>
+        /// <param name="firstSeen">When the card reached the list in this session, or null.</param>
+        /// <param name="now">The current moment, in UTC.</param>
+        /// <returns><c>true</c> within 30 minutes of the arrival.</returns>
+        internal static bool IsFreshArrival(DateTime? firstSeen, DateTime now)
+            => firstSeen.HasValue && now - firstSeen.Value <= TimeSpan.FromMinutes(30);
+
+        /// <summary>
         /// True when a file sits inside a folder, at any depth.
         /// </summary>
         /// <param name="filePath">The file.</param>
