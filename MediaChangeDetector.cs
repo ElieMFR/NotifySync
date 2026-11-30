@@ -484,6 +484,19 @@ namespace NotifySync
         }
 
         /// <summary>
+        /// True when a card already held is the new copy of a file being removed: it matches the
+        /// file and has just arrived. An older card is a copy that is kept, a duplicate in
+        /// another library for instance, and it stays in the bell.
+        /// </summary>
+        /// <param name="card">A notification held.</param>
+        /// <param name="removed">The item Jellyfin is removing.</param>
+        /// <param name="firstSeen">When the card reached the list in this session, or null.</param>
+        /// <param name="now">The current moment, in UTC.</param>
+        /// <returns><c>true</c> when this card is the tail of a move.</returns>
+        internal static bool IsTwinOfRemovedFile(NotificationItem card, BaseItem removed, DateTime? firstSeen, DateTime now)
+            => IsFreshArrival(firstSeen, now) && IsSameFileReadded(card, removed);
+
+        /// <summary>
         /// True when two notifications describe one file in two places — what moving a title to
         /// another library leaves behind: the same kind, byte-for-byte the same size, and either
         /// the same file name or the same title (the same episode of the same series, the same

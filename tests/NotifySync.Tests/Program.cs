@@ -249,5 +249,15 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("a library definition taken away never explains a move", MediaChangeDetector.FoldersThatLeft(library, _ => false).Length == 0);
 }
 
+// Deleting one of two byte-identical copies must not take the card of the copy that is kept.
+{
+    var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+    var removed = new MediaBrowser.Controller.Entities.Movies.Movie { Name = "Title", ProductionYear = 2001, Size = 10 };
+    var kept = new NotificationItem { Id = "kept", Type = "Movie", Name = "Title", ProductionYear = 2001, Size = 10 };
+    Check("an old card of an identical copy stays when the other copy is deleted", !MediaChangeDetector.IsTwinOfRemovedFile(kept, removed, null, now) && !MediaChangeDetector.IsTwinOfRemovedFile(kept, removed, now.AddMinutes(-31), now));
+    Check("a copy that has just arrived is still the tail of a move", MediaChangeDetector.IsTwinOfRemovedFile(kept, removed, now.AddMinutes(-1), now));
+    Check("a copy of another size is never taken for it", !MediaChangeDetector.IsTwinOfRemovedFile(new NotificationItem { Id = "o", Type = "Movie", Name = "Title", ProductionYear = 2001, Size = 11 }, removed, now, now));
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;

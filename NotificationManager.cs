@@ -811,7 +811,7 @@ namespace NotifySync
                             leaving = n;
                         }
                     }
-                    else if (trackMoves && MediaChangeDetector.IsSameFileReadded(n, e.Item))
+                    else if (trackMoves && MediaChangeDetector.IsTwinOfRemovedFile(n, e.Item, FirstSeen(n.Id), DateTime.UtcNow))
                     {
                         twins.Add(n);
                     }
