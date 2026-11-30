@@ -38,7 +38,7 @@ NotifySync adds a notification bell to Jellyfin, like on streaming platforms. Yo
 - [📦 Installation](#-installation)
 - [⚙️ Configuration](#️-configuration)
 - [❓ Troubleshooting](#-troubleshooting)
-- [🎨 Recommended Theme](#-recommended-theme)
+- [🔔 My Other Jellyfin Projects](#-my-other-jellyfin-projects)
 - [💬 Support](#-support)
 - [👥 Authors & Credits](#-authors--credits)
 
@@ -143,9 +143,15 @@ Go to **Dashboard → Plugins → NotifySync**.
 | **No bell on the admin pages** | Normal: the bell only shows on the user pages. |
 | **"Please wait 30 seconds"** | **Regenerate history** and **Scan collections now** each run once every 30 seconds at most. Wait, then click again. |
 
-## 🎨 Recommended Theme
+## 🔔 My Other Jellyfin Projects
 
-NotifySync goes well with [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin), a streaming-inspired Jellyfin theme. Both work together on PC, mobile and TV.
+| Project | What it brings |
+|---|---|
+| [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin) | A streaming-inspired theme for PC, phone and TV (Jellyfin 12) |
+| [**Media Carousel**](https://github.com/peterdu1109/MediaCarousel) | Ranked rows on the home page, such as a Top 10 of what your users watch |
+| [**OpEdSync**](https://github.com/ElieMFR/OpEdSync) | The opening of your favorite anime, as soon as you open its page |
+
+NotifySync and ElegantFin work together on PC, mobile and TV.
 
 ## 💬 Support
 
@@ -179,7 +185,7 @@ NotifySync ajoute à Jellyfin une cloche de notifications, comme sur les platefo
 - [📦 Installation](#-installation-1)
 - [⚙️ Configuration](#️-configuration-1)
 - [❓ Dépannage](#-dépannage)
-- [🎨 Thème recommandé](#-thème-recommandé)
+- [🔔 Mes autres projets Jellyfin](#-mes-autres-projets-jellyfin)
 - [💬 Support](#-support-1)
 - [👥 Auteurs & Crédits](#-auteurs--crédits)
 
@@ -284,9 +290,15 @@ Allez dans **Tableau de bord → Extensions → NotifySync**.
 | **Pas de cloche sur les pages d'administration** | C'est normal : la cloche n'apparaît que sur les pages des utilisateurs. |
 | **« Patientez 30 secondes »** | **Régénérer l'historique** et **Scanner les collections** se lancent chacun au plus une fois toutes les 30 secondes. Attendez, puis cliquez de nouveau. |
 
-## 🎨 Thème recommandé
+## 🔔 Mes autres projets Jellyfin
 
-NotifySync va bien avec [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin), un thème Jellyfin inspiré des plateformes de streaming. Les deux fonctionnent ensemble sur PC, mobile et TV.
+| Projet | Ce qu'il apporte |
+|---|---|
+| [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin) | Un thème inspiré du streaming, sur PC, téléphone et TV (Jellyfin 12) |
+| [**Media Carousel**](https://github.com/peterdu1109/MediaCarousel) | Des rangées classées sur l'accueil, comme un Top 10 de ce que regardent vos utilisateurs |
+| [**OpEdSync**](https://github.com/ElieMFR/OpEdSync) | Le générique de vos animés préférés, dès que vous ouvrez leur page |
+
+NotifySync et ElegantFin fonctionnent ensemble sur PC, mobile et TV.
 
 ## 💬 Support
 
