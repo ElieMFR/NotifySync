@@ -360,13 +360,19 @@ namespace NotifySync
         /// The removed containers that can explain a move. A plain folder is recognised by its
         /// own name only, often a common one ("videos"), and Jellyfin also reports it when a
         /// library is taken away while its files stay where they were: still on disk, it has
-        /// not moved. Series, season and music folders are kept as reported.
+        /// not moved. Series, season and music folders are kept as reported. Any other container,
+        /// such as a library's own definition folder, never held the files and explains nothing.
         /// </summary>
         /// <param name="folders">Containers removed recently.</param>
         /// <param name="exists">Whether a directory is still on disk.</param>
         /// <returns>The containers to match paths against.</returns>
         internal static DeletedFolder[] FoldersThatLeft(DeletedFolder[] folders, Func<string, bool> exists)
-            => Array.FindAll(folders, f => !string.Equals(f.Type, "Folder", StringComparison.Ordinal) || !exists(f.Path));
+            => Array.FindAll(folders, f => f.Type switch
+            {
+                "Series" or "Season" or "MusicAlbum" or "MusicArtist" => true,
+                "Folder" => !exists(f.Path),
+                _ => false,
+            });
 
         /// <summary>
         /// True when a card already held is the new copy of a title whose folder is being

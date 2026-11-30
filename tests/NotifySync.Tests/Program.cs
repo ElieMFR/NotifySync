@@ -245,6 +245,8 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("a folder gone from disk can still explain a move", MediaChangeDetector.FoldersThatLeft(gone, _ => false).Length == 1);
     var series = new[] { new DeletedFolder("/tv/Show (2020)", "Series") };
     Check("a series folder left behind still explains a move", MediaChangeDetector.FoldersThatLeft(series, _ => true).Length == 1);
+    var library = new[] { new DeletedFolder("/config/root/default/Films", "CollectionFolder") };
+    Check("a library definition taken away never explains a move", MediaChangeDetector.FoldersThatLeft(library, _ => false).Length == 0);
 }
 
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
