@@ -95,6 +95,55 @@ namespace NotifySync
                 StringComparison.Ordinal);
 
         /// <summary>
+        /// Gives every collection card of a title its current name, year, series, numbers and
+        /// pictures. The id, tab, date, upgrade badge and file of a card stay as they were. A
+        /// changed card is replaced in the list by a copy, never modified in place.
+        /// </summary>
+        /// <param name="cards">The notifications held, updated in place.</param>
+        /// <param name="fresh">A collection card rebuilt from the title as it is now.</param>
+        /// <returns>The cards that changed, to be saved.</returns>
+        internal static List<NotificationItem> RefreshCards(List<NotificationItem> cards, NotificationItem fresh)
+        {
+            var changed = new List<NotificationItem>();
+            for (int i = 0; i < cards.Count; i++)
+            {
+                var card = cards[i];
+                if (fresh.RealItemId == null || card.RealItemId != fresh.RealItemId || SameDisplay(card, fresh))
+                {
+                    continue;
+                }
+
+                var copy = card.Clone();
+                copy.Name = fresh.Name;
+                copy.ProductionYear = fresh.ProductionYear;
+                copy.SeriesName = fresh.SeriesName;
+                copy.SeriesId = fresh.SeriesId;
+                copy.SeasonId = fresh.SeasonId;
+                copy.IndexNumber = fresh.IndexNumber;
+                copy.IndexNumberEnd = fresh.IndexNumberEnd;
+                copy.ParentIndexNumber = fresh.ParentIndexNumber;
+                copy.PrimaryImageTag = fresh.PrimaryImageTag;
+                copy.BackdropImageTags = fresh.BackdropImageTags.ToList();
+                cards[i] = copy;
+                changed.Add(copy);
+            }
+
+            return changed;
+        }
+
+        private static bool SameDisplay(NotificationItem a, NotificationItem b)
+            => a.Name == b.Name
+                && a.ProductionYear == b.ProductionYear
+                && a.SeriesName == b.SeriesName
+                && a.SeriesId == b.SeriesId
+                && a.SeasonId == b.SeasonId
+                && a.IndexNumber == b.IndexNumber
+                && a.IndexNumberEnd == b.IndexNumberEnd
+                && a.ParentIndexNumber == b.ParentIndexNumber
+                && a.PrimaryImageTag == b.PrimaryImageTag
+                && a.BackdropImageTags.SequenceEqual(b.BackdropImageTags);
+
+        /// <summary>
         /// The collections the settings monitor, as ids.
         /// </summary>
         /// <param name="enabledCollections">The ids as stored in the settings.</param>

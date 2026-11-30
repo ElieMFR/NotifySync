@@ -969,13 +969,27 @@ namespace NotifySync
             bool movedElsewhere = false;
             IReadOnlyList<NotificationUserState>? followedStates = null;
             string? followedFromId = null;
+            List<NotificationItem>? refreshedCards = null;
 
-            // Written once: inside the search below it would be rebuilt for every card.
+            // Written once: inside the searches below it would be rebuilt for every card.
             var itemId = e.Item.Id.ToString();
 
             try
             {
                 _dataLock.EnterWriteLock();
+                if (_notifications.Exists(n => n.RealItemId == itemId))
+                {
+                    var fresh = CreateNotificationFromCollectionItem(e.Item, string.Empty, Guid.Empty);
+                    if (fresh != null)
+                    {
+                        refreshedCards = CollectionRules.RefreshCards(_notifications, fresh);
+                        if (refreshedCards.Count > 0)
+                        {
+                            Interlocked.Increment(ref _versionCounter);
+                        }
+                    }
+                }
+
                 var existingIndex = _notifications.FindIndex(n => n.Id == itemId);
                 if (existingIndex >= 0)
                 {
@@ -1186,6 +1200,11 @@ namespace NotifySync
                         }
                     }
                 }
+            }
+
+            if (refreshedCards is { Count: > 0 })
+            {
+                _db.SaveNotifications(refreshedCards);
             }
 
             if (dbNeedsUpdate)

@@ -197,5 +197,22 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("an upgrade is not recovered on a card loaded at startup", !MediaChangeDetector.IsFreshArrival(null, now));
 }
 
+// A collection card follows its title's name, year, series and pictures, and nothing else.
+{
+    var added = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
+    var card = new NotificationItem { Id = "col:c:i", RealItemId = "i", Name = "raw.file.name", Category = "Saga", DateCreated = added, Type = "Movie", FilePath = "/old.mkv", Size = 1 };
+    var library = new NotificationItem { Id = "i", Name = "Real Title", Category = "Films", Type = "Movie" };
+    var other = new NotificationItem { Id = "col:c:j", RealItemId = "j", Name = "Other", Category = "Saga", Type = "Movie" };
+    var cards = new List<NotificationItem> { card, library, other };
+    var fresh = new NotificationItem { Id = "col:x:i", RealItemId = "i", Name = "Real Title", Category = string.Empty, DateCreated = added.AddDays(5), Type = "Movie", ProductionYear = 2001, PrimaryImageTag = "p2", BackdropImageTags = new List<string> { "b2" }, FilePath = "/new.mkv", Size = 2 };
+    var changed = CollectionRules.RefreshCards(cards, fresh);
+    Check("a renamed title renames its collection card", changed.Count == 1 && cards[0].Name == "Real Title" && cards[0].ProductionYear == 2001);
+    Check("a collection card takes the new pictures", cards[0].PrimaryImageTag == "p2" && cards[0].BackdropImageTags.SequenceEqual(new[] { "b2" }));
+    Check("a refreshed collection card keeps its id, tab, date and file", cards[0].Id == "col:c:i" && cards[0].Category == "Saga" && cards[0].DateCreated == added && cards[0].FilePath == "/old.mkv" && cards[0].Size == 1);
+    Check("only the cards of that title are touched", ReferenceEquals(cards[1], library) && ReferenceEquals(cards[2], other));
+    Check("the card held by a reader is not modified in place", card.Name == "raw.file.name");
+    Check("an unchanged title rewrites nothing", CollectionRules.RefreshCards(cards, fresh).Count == 0);
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;
