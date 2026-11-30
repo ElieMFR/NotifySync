@@ -970,10 +970,13 @@ namespace NotifySync
             IReadOnlyList<NotificationUserState>? followedStates = null;
             string? followedFromId = null;
 
+            // Written once: inside the search below it would be rebuilt for every card.
+            var itemId = e.Item.Id.ToString();
+
             try
             {
                 _dataLock.EnterWriteLock();
-                var existingIndex = _notifications.FindIndex(n => n.Id == e.Item.Id.ToString());
+                var existingIndex = _notifications.FindIndex(n => n.Id == itemId);
                 if (existingIndex >= 0)
                 {
                     var existing = _notifications[existingIndex];
