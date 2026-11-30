@@ -724,6 +724,22 @@ namespace NotifySync
             bool favoritesOn = Plugin.Instance?.Configuration?.FavoritesInBell == true;
             HashSet<string>? favoriteArtists = null;
 
+            // A collection card also needs its collection to be visible: one lookup per collection.
+            var collectionAccess = new Dictionary<Guid, bool>();
+            bool CanSeeCollection(Guid id)
+            {
+                if (!collectionAccess.TryGetValue(id, out var visible))
+                {
+                    // IsVisible, not IsVisibleStandalone: the rating and the tags. The latter would
+                    // hide every collection from an account limited to some libraries.
+                    var collection = _libraryManager.GetItemById(id);
+                    visible = collection != null && collection.IsVisible(user);
+                    collectionAccess[id] = visible;
+                }
+
+                return visible;
+            }
+
             // Phase 2: library lookups only on remaining candidates
             foreach (var n in candidates)
             {
@@ -762,7 +778,7 @@ namespace NotifySync
                 // found that library's new titles in its bell: measured on a production server,
                 // three restricted accounts received 137 to 402 such notifications, each one a
                 // 404 for that same account in Jellyfin.
-                if (!item.IsVisibleStandalone(user))
+                if (!item.IsVisibleStandalone(user) || CollectionRules.IsFromHiddenCollection(n.Id, CanSeeCollection))
                 {
                     filteredNotVisible++;
                     continue;

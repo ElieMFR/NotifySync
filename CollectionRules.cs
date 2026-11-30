@@ -144,6 +144,25 @@ namespace NotifySync
                 && a.BackdropImageTags.SequenceEqual(b.BackdropImageTags);
 
         /// <summary>
+        /// True for a collection card the account must not get: its tab carries the collection's
+        /// name, so seeing the title is not enough. A card whose collection id cannot be read
+        /// is left out too.
+        /// </summary>
+        /// <param name="notificationId">The notification id.</param>
+        /// <param name="canSee">Whether the account may see that collection.</param>
+        /// <returns><c>true</c> when the notification must not be shown.</returns>
+        internal static bool IsFromHiddenCollection(string notificationId, Func<Guid, bool> canSee)
+        {
+            if (!notificationId.StartsWith("col:", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            var parts = notificationId.Split(':');
+            return parts.Length < 3 || !Guid.TryParse(parts[1], out var collectionId) || !canSee(collectionId);
+        }
+
+        /// <summary>
         /// The collections the settings monitor, as ids.
         /// </summary>
         /// <param name="enabledCollections">The ids as stored in the settings.</param>

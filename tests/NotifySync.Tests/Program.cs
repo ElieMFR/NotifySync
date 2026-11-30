@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MediaBrowser.Controller.Library;
 using NotifySync;
 
 // Who may read whose bell, and what counts as a real file upgrade. A mistake in the first shows
@@ -212,6 +213,16 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("only the cards of that title are touched", ReferenceEquals(cards[1], library) && ReferenceEquals(cards[2], other));
     Check("the card held by a reader is not modified in place", card.Name == "raw.file.name");
     Check("an unchanged title rewrites nothing", CollectionRules.RefreshCards(cards, fresh).Count == 0);
+}
+
+// A collection's name is shown as a tab: an account that may not see the collection must not get its cards.
+{
+    var shown = Guid.NewGuid(); var hidden = Guid.NewGuid(); var item = Guid.NewGuid();
+    Func<Guid, bool> canSee = id => id == shown;
+    Check("a card of a collection hidden from the account is left out", CollectionRules.IsFromHiddenCollection($"col:{hidden:N}:{item}", canSee));
+    Check("a card of a collection the account sees stays", !CollectionRules.IsFromHiddenCollection($"col:{shown:N}:{item}", canSee));
+    Check("a library card is never concerned", !CollectionRules.IsFromHiddenCollection(item.ToString(), _ => false));
+    Check("a collection card whose collection cannot be read is left out", CollectionRules.IsFromHiddenCollection("col:garbage", _ => true));
 }
 
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
