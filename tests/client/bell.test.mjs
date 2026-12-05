@@ -212,6 +212,9 @@ check('the panel follows the font of the page', /font-family: inherit;/.test(dro
 check('the bell has a white 3px outline on focus in the TV layout', /\.layout-tv #netflix-bell:focus:not\(\.ns-themed-focus\) \{ outline: 3px solid #fff !important;/.test(src)); // !important: Jellyfin sets outline: none !important on .paper-icon-button-light
 check('a theme that marks the focused button itself (raised z-index) keeps the outline off', src.includes("classList.toggle('ns-themed-focus', (parseInt(getComputedStyle(bellBtn).zIndex, 10) || 0) > 0)"));
 check('that outline is for the TV layout only', !/(^|[^-])#netflix-bell:focus/m.test(src.replace(/\.layout-tv #netflix-bell:focus:not\(\.ns-themed-focus\)/g, '')));
+// D40: by keyboard, the browser's own ring was a thin line, lost at the sides of a card.
+check('a card reached by keyboard gets a full white frame outside TV too', /\n\s*#notification-dropdown \.hero-section:focus-visible::after, #notification-dropdown \.dropdown-item:focus-visible::after \{[^}]*border: 2px solid #fff;/.test(src));
+check('tabs and the footer reached by keyboard get a white outline', /\n\s*#notification-dropdown \.filter-pill:focus-visible, #notification-dropdown \.footer-tools:focus-visible \{ outline: 2px solid #fff;/.test(src));
 // D15 to D17: switches by keyboard, labels in the language, clear without the device clock.
 check('Clear sends no date from the device clock', !/NotifySync\/Clear\/[^`]*\?date=/.test(src) && !/Clear[^\n]*toISOString/.test(src));
 for (const id of ['favoritesToggle', 'enableDeletedToggle']) {

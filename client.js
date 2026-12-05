@@ -272,6 +272,11 @@
             .ns-section { font-size: 11px; color: #999; letter-spacing: 1.1px; text-transform: uppercase; padding: 12px 20px 4px; display: flex; align-items: center; user-select: none; }
             .ns-section::after { content: ''; margin-left: 8px; flex: 1; height: 1px; background: var(--ns-border); }
             .ns-fav { color: #f0a92d; font-size: 11px; vertical-align: 1px; }
+            /* Keyboard: the browser's own ring is a thin line, cut at the sides of a card. The TV rules below weigh more and keep their 3 px. */
+            #notification-dropdown .hero-section:focus-visible, #notification-dropdown .dropdown-item:focus-visible { outline: none; }
+            #notification-dropdown .hero-section:focus-visible::after, #notification-dropdown .dropdown-item:focus-visible::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 2px solid #fff; pointer-events: none; z-index: 4; }
+            #notification-dropdown .filter-pill:focus-visible, #notification-dropdown .footer-tools:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+            #notification-dropdown .filter-pill.active:focus-visible { outline-offset: 2px; }
             .layout-tv #netflix-bell { width: auto; height: auto; }
             .layout-tv #netflix-bell .ns-badge { top: calc(50% - 1.2em); right: calc(50% - 1.2em); font-size: 0.6em; line-height: 1.3; min-width: 1.3em; padding: 0 0.4em; box-sizing: border-box; text-align: center; border-radius: 1em; }
             .layout-tv #notification-dropdown { transform: scale(1.5); transform-origin: top right; max-height: calc(80vh / 1.5); animation-name: nsSlideDownTv; }
