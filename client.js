@@ -484,6 +484,11 @@
             .sort((a, b) => (rank.get(a) === rank.get(b) ? 0 : (rank.get(a) < rank.get(b) ? -1 : 1)));
     };
 
+    // Stamp of the stored list this tab holds. localStorage is shared between tabs: another tab can
+    // store a newer list and its ETag, and this tab's 304 would then vouch for a list it no longer holds.
+    let ownStamp = '';
+    const stampData = () => { ownStamp = Date.now().toString(); localStorage.setItem(nsKey('data-ts'), ownStamp); };
+
     const clearAllNotifications = async () => {
         const userId = getUserId();
         if (!userId) return;
@@ -544,7 +549,7 @@
 
         // Remove from local data
         currentData = currentData.filter(i => !matches(i));
-        localStorage.setItem(nsKey('data'), JSON.stringify(currentData)); localStorage.setItem(nsKey('data-ts'), Date.now().toString());
+        localStorage.setItem(nsKey('data'), JSON.stringify(currentData)); stampData();
         localStorage.removeItem(nsKey('etag'));
         lastFetchTime = 0;
         recalculateNewStatus();
@@ -667,7 +672,16 @@
                 return;
             }
             else if (res.status === 304) {
-                // Data unchanged, recalculate with existing state
+                // Data unchanged for the ETag in storage, which another tab may have written for a
+                // list this tab does not hold: take that list when its stamp is not ours.
+                try {
+                    const storedStamp = localStorage.getItem(nsKey('data-ts'));
+                    const storedData = localStorage.getItem(nsKey('data'));
+                    if (storedStamp && storedData && storedStamp !== ownStamp) {
+                        currentData = JSON.parse(storedData);
+                        ownStamp = storedStamp;
+                    }
+                } catch (se) { localStorage.removeItem(nsKey('etag')); }
                 firstLoadDone = true;
                 recalculateNewStatus();
             }
@@ -682,7 +696,7 @@
                 // Data before the ETag, never the reverse: the ETag is a claim about what we
                 // have stored, so storing it first leaves a window where it vouches for data
                 // that was never written.
-                localStorage.setItem(nsKey('data'), JSON.stringify(currentData)); localStorage.setItem(nsKey('data-ts'), Date.now().toString());
+                localStorage.setItem(nsKey('data'), JSON.stringify(currentData)); stampData();
                 const newEtag = res.headers.get('ETag');
                 if (newEtag) localStorage.setItem(nsKey('etag'), newEtag);
 
@@ -758,6 +772,7 @@
             if (cached) {
                 try {
                     currentData = JSON.parse(cached);
+                    ownStamp = String(localStorage.getItem(nsKey('data-ts')) || '');
                     previousDataIds = new Set(currentData.map(i => i.Id));
                     recalculateNewStatus();
                 } catch (pe) { localStorage.removeItem(nsKey('data')); localStorage.removeItem(nsKey('etag')); localStorage.removeItem(nsKey('data-ts')); }
@@ -1336,7 +1351,7 @@
                         ? await bulkDismissOnServer(memberIds)
                         : await dismissOnServer(memberIds[0]);
                     if (success) {
-                        localStorage.setItem(nsKey('data'), JSON.stringify(currentData)); localStorage.setItem(nsKey('data-ts'), Date.now().toString());
+                        localStorage.setItem(nsKey('data'), JSON.stringify(currentData)); stampData();
                         localStorage.removeItem(nsKey('etag')); // Force fresh fetch next time
                     } else {
                         currentData = previousData;

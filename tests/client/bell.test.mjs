@@ -65,7 +65,7 @@ api.setData(eps);
 const epCards = api.mergeCollectionTwins(api.processGrouping(eps));
 check('two groups of the same episodes become one card', epCards.length === 1 && epCards[0].IsGroup && epCards[0].AlsoIn.join() === 'Classiques');
 // Fetch and Clear, run on client.js with a stand-in localStorage and fetch.
-const fcode = [grab('    const clearAllNotifications', '    const clearCategoryNotifications'), grab('    const fetchData', '    const loadFromCache')].join('\n');
+const fcode = [grab('    // Stamp of the stored list', '    const clearAllNotifications'), grab('    const clearAllNotifications', '    const clearCategoryNotifications'), grab('    const fetchData', '    const loadFromCache')].join('\n');
 const mkFetch = (res) => {
     const store = new Map(); const calls = [];
     const ls = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
@@ -107,6 +107,19 @@ const mkFetch = (res) => {
     await r2.api.fetchData();
     check('a list that arrives after the account changed is ignored', r2.api.data.length === 0 && !r2.store.has('ns-data') && r2.calls.includes('retry'));
     check('opening the panel forgets another account before drawing', /forgetOtherAccount\(\);\s+activeFilter = 'All';\s+updateList\(drop\);/.test(src));
+}
+// Two tabs share localStorage: the ETag another tab wrote must not make this tab keep a stale list (D14).
+{
+    const r = mkFetch({ status: 200, ok: true, json: async () => [{ Id: 'a' }], headers: { get: () => '"e1"' } });
+    await r.api.fetchData();
+    // The other tab received a newer list and stored it with its own ETag and stamp.
+    r.store.set('ns-data', '[{"Id":"a"},{"Id":"b"}]'); r.store.set('ns-data-ts', String(Date.now() + 5000)); r.store.set('ns-etag', '"e2"');
+    r.S.res = { status: 304, ok: false, headers: { get: () => null } }; r.api.resetThrottle();
+    await r.api.fetchData();
+    check('a 304 after another tab stored a newer list shows that list', r.api.data.length === 2);
+    r.api.resetThrottle(); r.calls.length = 0;
+    await r.api.fetchData();
+    check('a 304 with nothing newer stored keeps the list', r.api.data.length === 2 && !r.calls.includes('retry'));
 }
 // TV: the remote's focus after the last card goes, and syntax the Chromium 56 of older TVs rejects.
 const restore = new Function(grab('    const tvRestoreIndex', '    // A redraw replaces the elements') + '; return tvRestoreIndex;')();
@@ -326,7 +339,7 @@ const clearTab = async (tab, { oldServer = false } = {}) => {
         return { ok: true, status: 200 };
     };
     const run = new Function('S', `let allCards = S.cards, currentData = S.cards, activeFilter = 'All', lastFetchTime = 0;
-        const getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => null }, recalculateNewStatus = () => {}, selectFilter = () => {};
+        const getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, stampData = () => {}, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => null }, recalculateNewStatus = () => {}, selectFilter = () => {};
         const bulkDismissOnServer = async ids => S.bulk(ids), fetch = S.fetch; ${clearCode}; return clearCategoryNotifications;`)(S);
     await run(tab);
     return view();
@@ -341,7 +354,7 @@ check('against a server without that route, the titles on screen are still clear
     const drop = { style: { display: 'flex' } };
     const p = new Function('S', 'drop', `let activeFilter = 'Movies', currentData = S.data, allCards = S.data, lastFetchTime = 0;
         const unreadSeen = new Set(), recalculateNewStatus = () => {}, markReadOnServer = ids => S.marked.push(...ids), updateList = () => {};
-        const getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => drop };
+        const getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, stampData = () => {}, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => drop };
         const bulkDismissOnServer = async () => true, fetch = async () => ({ ok: true });
         ${grab('    const markVisibleAsRead', '    const fetchData')}
         ${clearCode};
