@@ -772,6 +772,17 @@ namespace NotifySync
             var explained = new List<string>();
             int movedCount = 0;
             string movedFromPath = e.Item.Path ?? string.Empty;
+            bool trackMoves = config != null && config.EnableDeletedTracking;
+
+            // A folder leaving is the only announcement Jellyfin makes when a series is
+            // relocated. If its episodes were re-added first, their notifications already
+            // exist and this is the last chance to recognise them. Asked of the disk before the
+            // write lock: a share that is asleep makes Directory.Exists wait, and every reader
+            // of the list would wait behind it.
+            var goneFolder = trackMoves && isFolderItem && !string.IsNullOrEmpty(e.Item.Path)
+                ? MediaChangeDetector.FoldersThatLeft(new[] { new DeletedFolder(e.Item.Path!, e.Item.GetType().Name) }, Directory.Exists)
+                : Array.Empty<DeletedFolder>();
+
             try
             {
                 _dataLock.EnterWriteLock();
@@ -786,15 +797,6 @@ namespace NotifySync
                 // in: if the add lands first, the notification already exists by the time the
                 // deletion reaches us, and only this side can catch it. Without both, the
                 // guard would work about one migration in two.
-                bool trackMoves = config != null && config.EnableDeletedTracking;
-
-                // A folder leaving is the only announcement Jellyfin makes when a series is
-                // relocated. If its episodes were re-added first, their notifications already
-                // exist and this is the last chance to recognise them.
-                var goneFolder = trackMoves && isFolderItem && !string.IsNullOrEmpty(e.Item.Path)
-                    ? MediaChangeDetector.FoldersThatLeft(new[] { new DeletedFolder(e.Item.Path!, e.Item.GetType().Name) }, Directory.Exists)
-                    : Array.Empty<DeletedFolder>();
-
                 // The removed item's own notification, and the copies already re-added elsewhere.
                 // When the title was in the bell, a move hands the first to the second: the
                 // notification follows its title instead of both being dropped.
