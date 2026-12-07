@@ -7,7 +7,7 @@
     "owner": "ElieM & Peterdu1109",
     "overview": "Une cloche de notifications pour Jellyfin 12 — canal beta.\nA notification bell for Jellyfin 12 — beta channel.",
     "supportUrl": "https://github.com/ElieMFR/NotifySync",
-    "imageUrl": "https://raw.githubusercontent.com/ElieMFR/NotifySync/main/icon.svg",
+    "imageUrl": "https://raw.githubusercontent.com/ElieMFR/NotifySync/main/.github/banner.png",
     "versions": [
       {
         "version": "6.1.1.3",
