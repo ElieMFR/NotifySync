@@ -1,4 +1,4 @@
-<h1 align="center"><img src=".github/banner.png" alt="NotifySync, a Jellyfin plugin" width="720"></h1>
+<h1 align="center"><img src=".github/banner.png" alt="NotifySync, a Jellyfin plugin" width="480"></h1>
 
 <p align="center">
   <img src="https://img.shields.io/github/v/release/ElieMFR/NotifySync?label=version&color=blue&cacheSeconds=3600" alt="Version">
