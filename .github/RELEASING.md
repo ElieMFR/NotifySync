@@ -11,7 +11,7 @@ Four channels, one version number per build. Since 6.0.0.0 Jellyfin 12 is the ma
 - A stable number always ends in `.0`, a beta's never does. The admin page relies on it: its version link adds `-beta` when the last number is not 0.
 - From 6.0.2.1 on, Jellyfin 12 tags carry neither `v` nor `-jf12`: `6.0.3.0`, `6.0.2.1-beta`. Earlier releases keep their tags (`v6.0.2.0-jf12`, `v6.0.1.7-jf12-beta`); the admin page still links them that way.
 - The Jellyfin 12 stable is the one release that takes *Latest*: from 6.0.0.0 on, the default download is the Jellyfin 12 build, and 6.x builds are for Jellyfin 12 only. Should 10.11 ever need another build, publish it with `--latest=false`, so that *Latest* never goes back to a 10.11 build. Betas stay pre-releases.
-- Each beta catalog holds a single entry, the current beta. The stable and Jellyfin 12 catalogs keep their history.
+- Each beta catalog holds a single entry, the current beta. The stable catalog keeps its history.
 - Every catalog names the package **NotifySync**, exactly the `name` of `meta.json`. Jellyfin names a fresh install after its catalog entry, and at startup only removes an older version that carries the same name: under another name, both versions can load together, and Jellyfin then rewrites the settings with their defaults.
 - On `main`, both catalogs and `meta.json` carry the same `description`: the French then the English text of `PluginDescription.cs`, with no install steps. Jellyfin shows it in the catalog, and on the plugin page until the restart that loads the plugin; from then on the page shows the plugin's own description, in the server's language.
 
@@ -57,4 +57,4 @@ Only for a fix that must reach 10.11 servers, branch from the tag `v5.8.4.0`, th
 
 1. Bump to the next stable number, build, zip.
 2. Tag `vX.Y.Z.0` and publish it as a normal release with `--latest=false`, titled `🔔 NotifySync vX.Y.Z.0 — Jellyfin 10.11`.
-3. Add the entry on top of `repository.json` — changelog label `📋 Release Notes vX.Y.Z.0`, `targetAbi` `10.11.0.0` — and point `repository-beta.json` at the same build.
+3. Add the entry on top of `repository.json` — changelog label `📋 Release Notes vX.Y.Z.0`, `targetAbi` `10.11.0.0`.
