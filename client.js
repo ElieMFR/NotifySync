@@ -1,4 +1,4 @@
-/* NOTIFYSYNC V6.1.1.3 (Jellyfin 12) */
+/* NOTIFYSYNC V6.1.2.0 (Jellyfin 12) */
 (function () {
     let currentData = [];
     let groupedData = [];
