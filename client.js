@@ -228,6 +228,7 @@
             .filter-bar { padding: 10px 20px; display: flex; border-bottom: 1px solid var(--ns-border); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
             .filter-bar > * + * { margin-left: 8px; }
             .filter-pill { font-size: 11px; padding: 4px 12px; border-radius: 20px; background: rgba(255,255,255,0.05); cursor: pointer; transition: all 0.2s; border: 1px solid transparent; white-space: nowrap; position: relative; user-select: none; -webkit-user-select: none; }
+            #notification-dropdown .filter-pill:hover:not(.active) { background: rgba(255,255,255,0.12); }
             .filter-pill.active { background: #fff; color: #000; font-weight: 700; box-shadow: 0 0 10px rgba(255,255,255,0.2); }
             .list-container { max-height: 500px; overflow-y: auto; -webkit-overflow-scrolling: touch; content-visibility: auto; contain-intrinsic-size: 500px; flex: 1; }
             .dropdown-item { display:flex; padding:12px 20px; border-bottom:1px solid var(--ns-border); cursor:pointer; transition: background .2s; position: relative; overflow: hidden; }
@@ -275,6 +276,7 @@
             /* Keyboard: the browser's own ring is a thin line, cut at the sides of a card. The TV rules below weigh more and keep their 3 px. */
             #notification-dropdown .hero-section:focus-visible, #notification-dropdown .dropdown-item:focus-visible { outline: none; }
             #notification-dropdown .hero-section:focus-visible::after, #notification-dropdown .dropdown-item:focus-visible::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 2px solid #fff; pointer-events: none; z-index: 4; }
+            #notification-dropdown .dropdown-item:focus-visible .dismiss-btn, #notification-dropdown .hero-section:focus-visible .dismiss-btn { opacity: 0.8; }
             #notification-dropdown .filter-pill:focus-visible, #notification-dropdown .footer-tools:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
             #notification-dropdown .filter-pill.active:focus-visible { outline-offset: 2px; }
             .layout-tv #netflix-bell { width: auto; height: auto; }
@@ -914,6 +916,8 @@
         const pills = Array.from(drop.querySelectorAll('.filter-pill'));
         if (pills.length > 1) rows.push(pills);
         drop.querySelectorAll('.hero-section, .dropdown-item, .footer-tools').forEach(el => rows.push([el]));
+        // Caught up, "All" is the only thing left: the remote still has to get into the panel.
+        if (!rows.length && pills.length) rows.push(pills);
         return rows;
     };
     let tvFocusRow = null; // null = the first card, where the bell opens
@@ -975,12 +979,13 @@
         const key = e.keyCode;
         const back = TV_BACK_KEYS.indexOf(key) !== -1;
         if (!back && [13, 37, 38, 39, 40].indexOf(key) === -1) return;
-        // An empty panel has nothing to move over: the arrows are left alone, OK closes it.
         const rows = back ? null : tvRows(drop);
-        if (rows && !rows.length && key !== 13) return;
+        // Nothing to choose (no card, at most one tab): OK closes. The arrows are kept all the
+        // same, or they would walk the page behind the open panel.
+        const empty = rows && !rows.some(row => row.length > 1 || !row[0].classList.contains('filter-pill'));
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (back || (rows && !rows.length)) {
+        if (back || (empty && key === 13)) {
             closeDropdown();
             const bell = document.getElementById('netflix-bell');
             if (bell) bell.focus();

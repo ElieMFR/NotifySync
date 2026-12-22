@@ -20,14 +20,12 @@
             .ns-root .ns-card { width: 100%; box-sizing: border-box; max-width: none; }
 
             :root {
-                --ns-bg: rgba(20, 20, 20, 0.6);
                 --ns-card: rgba(255, 255, 255, 0.04);
                 --ns-card-hover: rgba(255, 255, 255, 0.07);
                 --ns-cfg-border: rgba(255, 255, 255, 0.1);
                 --ns-text: #f0f0f0;
                 --ns-text-dim: #9aa0a6;
                 --ns-accent: #00a4dc;
-                --ns-accent-2: #2196F3;
                 --ns-success: #4caf50;
                 --ns-error: #e53935;
                 --ns-warn: #ff9800;
@@ -126,8 +124,8 @@
                 box-shadow: 0 0 0 4px rgba(0, 164, 220, 0.15);
             }
             /* The track has no outline (outline: none above): the focus shows on the thumb. */
-            .ns-slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ns-accent); outline-offset: 3px; box-shadow: 0 0 0 7px rgba(0, 164, 220, 0.25); }
-            .ns-slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--ns-accent); outline-offset: 3px; box-shadow: 0 0 0 7px rgba(0, 164, 220, 0.25); }
+            .ns-slider:focus-visible::-webkit-slider-thumb { outline: 2px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 7px rgba(0, 164, 220, 0.25); }
+            .ns-slider:focus-visible::-moz-range-thumb { outline: 2px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 7px rgba(0, 164, 220, 0.25); }
             .ns-slider-value {
                 min-width: 50px; text-align: center;
                 background: var(--ns-card-hover); border: 1px solid var(--ns-cfg-border);
@@ -142,7 +140,7 @@
                 border-radius: 6px; color: var(--ns-text); font-size: 13px;
                 box-sizing: border-box; transition: border-color 0.2s;
             }
-            .ns-search:focus { outline: none; border-color: var(--ns-accent); }
+            .ns-search:focus { outline: none; border-color: #fff; }
             .ns-search-wrap { position: relative; margin-bottom: 12px; }
             .ns-search-wrap .material-icons {
                 position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
@@ -205,6 +203,7 @@
             }
             .ns-move-controls .ns-icon-btn { padding: 2px; }
             .ns-move-controls .ns-icon-btn .material-icons { font-size: 18px !important; }
+            .ns-move-controls .ns-icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); color: var(--ns-text); }
             .ns-move-controls .ns-icon-btn:disabled {
                 opacity: 0.25; cursor: not-allowed;
             }
@@ -215,7 +214,7 @@
                 background: transparent; border: none; color: var(--ns-text-dim);
                 cursor: pointer; padding: 6px; border-radius: 4px; transition: all 0.15s;
             }
-            .ns-icon-btn:hover { background: rgba(229, 57, 53, 0.15); color: var(--ns-error); }
+            .ns-icon-btn:hover:not(:disabled) { background: rgba(229, 57, 53, 0.15); color: var(--ns-error); }
             .ns-icon-btn .material-icons { font-size: 18px !important; }
 
             /* Toggle switch */
@@ -234,7 +233,7 @@
                 width: 20px; height: 20px; background: #fff; border-radius: 50%;
                 transition: transform 0.2s;
             }
-            .ns-toggle:focus-visible { outline: 2px solid var(--ns-accent); outline-offset: 3px; }
+            .ns-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
             .ns-toggle.on { background: var(--ns-accent); }
             .ns-toggle.on::after { transform: translateX(20px); }
 
@@ -248,14 +247,14 @@
                 background: var(--ns-card-hover); border: 1px solid var(--ns-cfg-border);
                 border-radius: 6px; color: var(--ns-text); font-size: 14px;
             }
-            .ns-number-input:focus { outline: none; border-color: var(--ns-accent); }
+            .ns-number-input:focus { outline: none; border-color: #fff; }
             .ns-textarea {
                 width: 100%; padding: 10px 14px; min-height: 70px;
                 background: var(--ns-card-hover); border: 1px solid var(--ns-cfg-border);
                 border-radius: 6px; color: var(--ns-text); font-size: 13px;
                 font-family: inherit; resize: vertical; box-sizing: border-box;
             }
-            .ns-textarea:focus { outline: none; border-color: var(--ns-accent); }
+            .ns-textarea:focus { outline: none; border-color: #fff; }
             .ns-select-input {
                 width: 100%; padding: 8px 12px;
                 background: var(--ns-card-hover); border: 1px solid var(--ns-cfg-border);
@@ -287,7 +286,7 @@
                 cursor: pointer; user-select: none; white-space: nowrap;
             }
             .ns-table th:hover { color: var(--ns-text); }
-            .ns-table th:focus-visible { outline: 2px solid var(--ns-accent); outline-offset: -2px; }
+            .ns-table th:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
             .ns-table th .sort-icon {
                 font-size: 14px !important; vertical-align: middle; opacity: 0.4; margin-left: 2px;
             }
@@ -337,6 +336,11 @@
             .ns-pagination button:hover:not(:disabled) { border-color: var(--ns-accent); }
             .ns-pagination button:disabled { opacity: 0.4; cursor: default; }
             .ns-pagination .ns-page-info { color: var(--ns-text-dim); font-size: 12px; padding: 0 6px; }
+
+            /* Keyboard focus, white as in ElegantFin and in the bell. */
+            .ns-root button:focus-visible, .ns-save-bar button:focus-visible, .ns-modal button:focus-visible,
+            .ns-root a:focus-visible, .ns-root select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+            .ns-tabs button:focus-visible { outline-offset: -2px; }
 
             /* Action buttons */
             .ns-action-btn {
@@ -699,7 +703,7 @@
                     favEnable: "Afficher les favoris",
                     quotaDesc: "Nombre maximum de cartes affichées par catégorie (Films, Séries, Musique…). Les épisodes arrivés ensemble forment une seule carte.",
                     libTitle: "Bibliothèques surveillées",
-                    libDesc: "Cochez les bibliothèques qui doivent apparaître dans la cloche de notifications. Tant qu'aucune n'est cochée, la cloche reste vide.",
+                    libDesc: "Cochez les bibliothèques qui doivent apparaître dans la cloche de notifications. Si aucune n'est cochée et que la sélection manuelle est vide, seules les bibliothèques ayant un mappage de catégorie sont suivies. Sans aucun mappage, aucune bibliothèque n'est suivie.",
                     colTitle: "Collections surveillées",
                     colDesc: "Sélectionnez les collections Jellyfin (BoxSets) à suivre. Analyse toutes les 15 min. Seuls les titres ajoutés après la première analyse sont annoncés, avec le badge « AJOUTÉ À ».",
                     mapTitle: "Mappage des catégories",
@@ -760,7 +764,7 @@
                     favEnable: "Show favorites",
                     quotaDesc: "Maximum number of cards shown per category (Movies, Series, Music…). Episodes that arrived together share one card.",
                     libTitle: "Monitored Libraries",
-                    libDesc: "Check the libraries that should appear in the notification bell. Until one is checked, the bell stays empty.",
+                    libDesc: "Check the libraries that should appear in the notification bell. If none is checked and the manual selection is empty, only libraries with a category mapping are monitored. With no mapping either, no library is monitored.",
                     colTitle: "Monitored Collections",
                     colDesc: "Select Jellyfin collections (BoxSets) to track. Scanned every 15 min. Only titles added after the first scan are announced, with the \"ADDED TO\" badge.",
                     mapTitle: "Category Mapping",
@@ -821,7 +825,7 @@
                     favEnable: "Mostrar favoritos",
                     quotaDesc: "Número máximo de cartões exibidos por categoria (Filmes, Séries, Música…). Os episódios que chegaram juntos formam um único cartão.",
                     libTitle: "Bibliotecas monitoradas",
-                    libDesc: "Marque as bibliotecas que devem aparecer no sino de notificações. Enquanto nenhuma estiver marcada, o sino fica vazio.",
+                    libDesc: "Marque as bibliotecas que devem aparecer no sino de notificações. Se nenhuma estiver marcada e a seleção manual estiver vazia, somente as bibliotecas com um mapeamento de categoria são monitoradas. Sem nenhum mapeamento, nenhuma biblioteca é monitorada.",
                     colTitle: "Coleções monitoradas",
                     colDesc: "Selecione as coleções do Jellyfin (BoxSets) a acompanhar. Verificação a cada 15 min. Só os títulos adicionados após a primeira verificação são anunciados, com o selo \"ADICIONADO A\".",
                     mapTitle: "Mapeamento de categorias",
@@ -1653,8 +1657,10 @@
 
                         this.config.EnableDeletedTracking = page.querySelector('#enableDeletedToggle').classList.contains('on');
                         this.config.FavoritesInBell = page.querySelector('#favoritesToggle').classList.contains('on');
-                        const rawRet = parseInt(page.querySelector('#deletedRetentionDays').value, 10);
+                        const retentionField = page.querySelector('#deletedRetentionDays');
+                        const rawRet = parseInt(retentionField.value, 10);
                         this.config.DeletedRetentionDays = isNaN(rawRet) ? 30 : Math.min(Math.max(rawRet, 7), 365);
+                        retentionField.value = this.config.DeletedRetentionDays;
 
                         const manualStr = page.querySelector('#manualLibraryIds').value;
                         this.config.ManualLibraryIds = manualStr

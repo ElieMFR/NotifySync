@@ -131,10 +131,10 @@ check('focus on a middle card stays', restore(rowsNow, 2, 1) === 2);
 check('first open lands on the first card', restore(rowsNow, null, 1) === 1);
 // The panel's keyboard handler, cut out of client.js and run against stand-in elements.
 const keysCode = grab('    const isTvLayout', '    // syncOnly');
-const mkKeys = ({ tv, display = 'flex', els = [], active = null }) => {
+const mkKeys = ({ tv, display = 'flex', els = [], pills = [], active = null }) => {
     const S = { closed: 0, bellFocus: 0, handler: null, active };
     const bell = { focus() { S.bellFocus++; } };
-    const drop = { style: { display }, contains: x => els.indexOf(x) !== -1, querySelectorAll: sel => sel.indexOf('.hero-section') === 0 ? els : [] };
+    const drop = { style: { display }, contains: x => els.indexOf(x) !== -1 || pills.indexOf(x) !== -1, querySelectorAll: sel => sel === '.filter-pill' ? pills : (sel.indexOf('.hero-section') === 0 ? els : []) };
     const doc = { documentElement: { classList: { contains: () => tv } }, getElementById: id => id === 'notification-dropdown' ? drop : (id === 'netflix-bell' ? bell : null), get activeElement() { return S.active; } };
     new Function('S', 'window', 'document', 'closeDropdown', keysCode)(S, { addEventListener: (t, fn) => { S.handler = fn; } }, doc, () => { S.closed++; });
     S.press = (keyCode, extra) => {
@@ -148,9 +148,21 @@ const mkCard = (cls) => ({ clicks: 0, click() { this.clicks++; }, contains(x) { 
 {
     const empty = mkKeys({ tv: true });
     const down = empty.press(40);
-    check('TV, empty panel: the arrows are not swallowed', !down.prevented && !down.stopped);
+    check('TV, empty panel: the arrows do not reach the page behind', down.prevented && down.stopped && empty.closed === 0);
     const ok = empty.press(13);
     check('TV, empty panel: OK closes it and returns the focus to the bell', empty.closed === 1 && empty.bellFocus === 1 && ok.prevented);
+}
+{
+    // Caught up: only the "All" tab is left. The remote enters the panel on it and stays there.
+    const pill = mkCard('filter-pill');
+    const k = mkKeys({ tv: true, pills: [pill] });
+    let focused = 0; pill.focus = () => { focused++; k.active = pill; };
+    const down = k.press(40);
+    check('TV, caught up: Down enters the panel on "All"', down.prevented && down.stopped && focused === 1);
+    k.press(40); k.press(38); k.press(37); k.press(39);
+    check('TV, caught up: the arrows stay in the panel', k.closed === 0);
+    k.press(13);
+    check('TV, caught up: OK still closes the panel', k.closed === 1 && k.bellFocus === 1);
 }
 const withCard = (tv) => { const c = mkCard('dropdown-item'); const k = mkKeys({ tv, els: [c], active: c }); k.card = c; return k; };
 check('TV, a card: the arrows are still taken by the panel', withCard(true).press(40).prevented);
@@ -234,7 +246,7 @@ for (const id of ['favoritesToggle', 'enableDeletedToggle']) {
     const tag = (page.match(new RegExp('<div id="' + id + '"[^>]*>')) || [''])[0];
     check(id + ' is a keyboard switch', /role="switch"/.test(tag) && /tabindex="0"/.test(tag) && /aria-labelledby="/.test(tag) && /event\.key==='Enter'\|\|event\.key===' '/.test(tag));
 }
-check('switches show a focus outline', /\.ns-toggle:focus-visible \{ outline: 2px solid var\(--ns-accent\)/.test(page));
+check('switches show a focus outline', /\.ns-toggle:focus-visible \{ outline: 2px solid #fff/.test(page));
 check('the page has no hard-coded English accessible name left', !/aria-label="(Move up|Move down|Delete)"/.test(page) && /aria-label="' \+ CT\.moveUp/.test(page));
 check('the three languages carry the page labels', ['Monter', 'Move up', 'Subir'].every(t => page.includes('moveUp: "' + t + '"')) && ['Supprimer', 'Delete', 'Excluir'].every(t => page.includes('removeLabel: "' + t + '"')));
 check('the bell label comes from the dictionary', src.includes("setAttribute('aria-label', T.bellLabel)") && ['Notifications', 'Notificações'].every(t => src.includes('bellLabel: "' + t + '"')));
@@ -242,7 +254,7 @@ check('the bell label comes from the dictionary', src.includes("setAttribute('ar
 check('hero badges are in a flex row of their own', /\.ns-hero-badges \{ display: flex;/.test(src) && src.includes('<div class="ns-hero-badges">'));
 check('the hero markup no longer sets badges inline before the title', !/<div class="hero-content">\$\{showsBadge/.test(src));
 // Admin page a11y: the quota slider shows its focus and is named, its value is an <output>.
-check('quota slider thumb shows a focus ring (webkit and moz)', /\.ns-slider:focus-visible::-webkit-slider-thumb \{[^}]*outline: 2px solid var\(--ns-accent\)/.test(page) && /\.ns-slider:focus-visible::-moz-range-thumb \{[^}]*outline: 2px solid var\(--ns-accent\)/.test(page));
+check('quota slider thumb shows a focus ring (webkit and moz)', /\.ns-slider:focus-visible::-webkit-slider-thumb \{[^}]*outline: 2px solid #fff/.test(page) && /\.ns-slider:focus-visible::-moz-range-thumb \{[^}]*outline: 2px solid #fff/.test(page));
 check('quota slider is named by the setting title', /<input type="range" id="maxItemsSlider"[^>]*aria-labelledby="i18n-quotaTitle"/.test(page) && page.includes('id="i18n-quotaTitle"'));
 check('quota value is an <output> tied to the slider', /<output id="maxItemsValue"[^>]*for="maxItemsSlider"/.test(page));
 // Admin page a11y: tabs say which one is selected and what they control.
@@ -265,7 +277,7 @@ check('every sortable header is focusable and carries aria-sort', (renderFn.matc
 const wireFn = grab2("// Wire sort handlers", '// Pagination handlers');
 check('Enter and Space sort a header', /th\.onkeydown = [^;]*'Enter'[^;]*' '/.test(wireFn.replace(/\s+/g, ' ')) && /th\.click\(\)/.test(wireFn));
 check('focus stays on the header after the table is redrawn', /th\[data-col="' \+ newCol/.test(wireFn) && /again\.focus\(\)/.test(wireFn));
-check('sortable headers show a focus outline', /\.ns-table th:focus-visible \{ outline: 2px solid var\(--ns-accent\)/.test(page));
+check('sortable headers show a focus outline', /\.ns-table th:focus-visible \{ outline: 2px solid #fff/.test(page));
 // Reduced motion and unshared names (audit 2026-11-22).
 check('settings page: reduced motion switches the panel animation and the transitions off',
     /@media \(prefers-reduced-motion: reduce\)[^}]*\.ns-panel \{ animation: none; \}/.test(page));
@@ -388,6 +400,30 @@ const mkTv = () => {
     const tv = mkTv(); tv.draw('a', 'b');
     check('TV, before any move the focus stays on the first card', tv.draw('n', 'a', 'b') === 'n');
 }
+// Audit 2026-12-20. A retention typed outside 7-365 is bounded, and the field shows the value saved.
+{
+    const run = (typed) => {
+        const field = { value: typed }, config = {};
+        new Function('page', grab2("const retentionField", "const manualStr").replace(/this\.config/g, 'config').replace(/^/, 'const config = page.config;'))({ config, querySelector: () => field });
+        return [config.DeletedRetentionDays, String(field.value)];
+    };
+    check('a retention over 365 is saved and shown as 365', run('900').join() === '365,365');
+    check('a retention under 7 is saved and shown as 7', run('1').join() === '7,7');
+    check('an empty retention is saved and shown as 30', run('').join() === '30,30');
+}
+check('the arrows of a mapping do not hover red like the bin', /\.ns-move-controls \.ns-icon-btn:hover:not\(:disabled\) \{[^}]*color: var\(--ns-text\)/.test(page));
+// One focus on the settings page: white, as in ElegantFin and in the bell.
+check('the settings page marks focus in white only', !/:focus(-visible)?[^{}]*\{[^}]*(outline|border-color):[^;}]*var\(--ns-accent\)/.test(page));
+check('buttons, tabs and arrows of the settings page show a focus outline', /\.ns-root button:focus-visible[^{]*\{ outline: 2px solid #fff;/.test(page));
+check('a card reached by keyboard shows its cross, as on TV', /\n\s*#notification-dropdown \.dropdown-item:focus-visible \.dismiss-btn, #notification-dropdown \.hero-section:focus-visible \.dismiss-btn \{ opacity: 0\.8; \}/.test(src));
+check('a tab of the bell answers the mouse', /\.filter-pill:hover:not\(\.active\) \{ background:/.test(src));
+// Rules of the server side, read in the sources (these classes need a running server).
+const cs = (f) => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+const scan = cs('NotifyController.cs').split('ScanCollectionsNow()')[1].split('[HttpGet("Client.js")]')[0];
+check('"Scan collections" with none checked does not use up the 30 seconds', scan.indexOf('NoCollections = true') > 0 && scan.indexOf('NoCollections = true') < scan.indexOf('_lastCollectionScanTime'));
+const scanFn = cs('NotificationManager.cs').split('public void ScanCollections(')[1].split('foreach (var collectionIdStr')[0];
+check('with the last collection unchecked, the stored member lists are dropped', /Count == 0\)\s*\{[^}]*RemoveStaleCollectionSnapshots\(/.test(scanFn));
+check('the weekly task purges the deletion log', /PurgeExpiredDeletedItems\(/.test(cs('DatabaseMaintenanceTask.cs')));
 api.setData([]);
 console.log(fail ? fail + ' test(s) failed.' : 'All tests passed.');
 process.exit(fail ? 1 : 0);
