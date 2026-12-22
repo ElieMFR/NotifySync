@@ -76,7 +76,7 @@ NotifySync adds a notification bell to Jellyfin, like on streaming platforms. Yo
     ```
 2.  In **Plugins**, filter **Available**, install **NotifySync** and **File Transformation**.
 3.  Restart Jellyfin, then `Ctrl+F5` in your browser.
-4.  In **Dashboard → Plugins → NotifySync**, check the libraries to monitor, click **Save**, then **Regenerate history**. The bell stays empty until a library is checked.
+4.  In **Dashboard → Plugins → NotifySync**, check the libraries to monitor, click **Save**, then **Regenerate history**. With no library checked and an empty manual selection, only libraries that have a category mapping are monitored; without any mapping, no library is monitored.
 
 > [!NOTE]
 > **Beta channel (Jellyfin 12 only).** Versions still to be validated are published on a separate repository before they reach stable. To test them, add it the same way as in step 1:
@@ -120,7 +120,7 @@ Go to **Dashboard → Plugins → NotifySync**.
 | Setting | Default | Description |
 |---------|---------|-------------|
 | **Quota per Category** | `10` | Maximum number of cards shown per category (1 to 50). |
-| **Monitored Libraries** | *(none)* | Check the libraries you want to appear in the bell. |
+| **Monitored Libraries** | *(none)* | Check the libraries you want to appear in the bell. If none is checked and the manual selection is empty, only mapped libraries are monitored. |
 | **Monitored Collections** | *(none)* | Collections (BoxSets) to watch for new additions. Scanned every 15 minutes. |
 | **Category Mapping** | *(empty)* | Rename or group your libraries in the bell (e.g. *"My Movies"* → *"Movies"*). The arrows set the order of the filters. |
 | **Manual Selection (IDs or Names)** | *(empty)* | Library IDs or names for advanced setups (Channels, XFusion). |
@@ -136,7 +136,7 @@ Go to **Dashboard → Plugins → NotifySync**.
 | **Bell doesn't appear** | Check that **File Transformation** is installed. Restart Jellyfin, then `Ctrl+F5`. |
 | **Plugin shown as Incompatible, or no bell and `401 Unauthorized` errors in the browser console** | Jellyfin 12.x needs NotifySync 6.x, not 5.x. Install or update it from the repository in [Installation](#-installation), restart Jellyfin, then `Ctrl+F5`. |
 | **Bell gone after a Jellyfin update** | Without File Transformation, each update overwrites the edit. Redo it, or install File Transformation. |
-| **Content or music missing, wrong counter** | Check the library in **Monitored Libraries**, then click **Regenerate history**. |
+| **Content or music missing, wrong counter** | Check its library in **Monitored Libraries**, along with every other library you want to keep: once a box is checked or the manual selection is filled in, category mappings no longer add any library. Then click **Regenerate history**. |
 | **Replaced file or moved series shows NEW instead of UPD** | Turn on **Enable deletion tracking**. It is needed when a file is deleted, then re-imported. For a move, detection only works if the folder keeps its name. |
 | **A renamed file shows a false UPD badge** | A plain rename triggers nothing. If a badge shows up anyway, dismiss it: it won't come back. |
 | **Unauthorized content visible** | The plugin follows Jellyfin permissions. Check the user's restrictions. |
@@ -223,7 +223,7 @@ NotifySync ajoute à Jellyfin une cloche de notifications, comme sur les platefo
     ```
 2.  Dans **Extensions**, filtrez sur **Disponible**, puis installez **NotifySync** et **File Transformation**.
 3.  Redémarrez Jellyfin, puis `Ctrl+F5` dans votre navigateur.
-4.  Dans **Tableau de bord → Extensions → NotifySync**, cochez les bibliothèques à surveiller, cliquez sur **Sauvegarder** puis **Régénérer l'historique**. La cloche reste vide tant qu'aucune bibliothèque n'est cochée.
+4.  Dans **Tableau de bord → Extensions → NotifySync**, cochez les bibliothèques à surveiller, cliquez sur **Sauvegarder** puis **Régénérer l'historique**. Sans bibliothèque cochée ni sélection manuelle, seules les bibliothèques ayant un mappage de catégorie sont suivies ; sans aucun mappage, aucune bibliothèque n'est suivie.
 
 > [!NOTE]
 > **Canal bêta (Jellyfin 12 uniquement).** Les versions encore à valider sont publiées sur un dépôt à part avant de passer en stable. Pour les tester, ajoutez-le comme à l'étape 1 :
@@ -267,7 +267,7 @@ Allez dans **Tableau de bord → Extensions → NotifySync**.
 | Paramètre | Défaut | Description |
 |-----------|--------|-------------|
 | **Quota par catégorie** | `10` | Nombre maximum de cartes affichées par catégorie (1 à 50). |
-| **Bibliothèques surveillées** | *(aucune)* | Cochez les bibliothèques que vous souhaitez voir apparaître dans la cloche. |
+| **Bibliothèques surveillées** | *(aucune)* | Cochez les bibliothèques que vous souhaitez voir apparaître dans la cloche. Si aucune n'est cochée et que la sélection manuelle est vide, seules les bibliothèques mappées sont suivies. |
 | **Collections surveillées** | *(aucune)* | Collections (BoxSets) à surveiller pour les nouveaux ajouts. Scannées toutes les 15 minutes. |
 | **Mappage des catégories** | *(vide)* | Renommez ou regroupez vos bibliothèques dans la cloche (ex. *"Mes Films"* → *"Films"*). Les flèches fixent l'ordre des filtres. |
 | **Sélection manuelle (IDs ou noms)** | *(vide)* | IDs ou noms de bibliothèques pour les configurations avancées (Channels, XFusion). |
@@ -283,7 +283,7 @@ Allez dans **Tableau de bord → Extensions → NotifySync**.
 | **La cloche n'apparaît pas** | Vérifiez que **File Transformation** est installé. Redémarrez Jellyfin, puis `Ctrl+F5`. |
 | **Extension affichée Incompatible, ou pas de cloche et des erreurs `401 Unauthorized` dans la console du navigateur** | Jellyfin 12.x demande NotifySync 6.x, pas 5.x. Installez-le ou mettez-le à jour depuis le dépôt de l'[Installation](#-installation-1), redémarrez Jellyfin, puis `Ctrl+F5`. |
 | **La cloche a disparu après une mise à jour de Jellyfin** | Sans File Transformation, chaque mise à jour écrase la modification. Refaites-la, ou installez File Transformation. |
-| **Contenu ou musique manquant, compteur faux** | Cochez la bibliothèque dans **Bibliothèques surveillées**, puis cliquez sur **Régénérer l'historique**. |
+| **Contenu ou musique manquant, compteur faux** | Cochez sa bibliothèque dans **Bibliothèques surveillées**, ainsi que toutes les autres à garder : dès qu'une case est cochée ou la sélection manuelle remplie, les mappages de catégorie n'ajoutent plus de bibliothèque. Puis cliquez sur **Régénérer l'historique**. |
 | **Un fichier remplacé ou une série déplacée apparaît en NOUVEAU au lieu de MAJ** | Cochez **Activer le suivi des suppressions**. Il est nécessaire quand un fichier est supprimé puis réimporté. Pour un déplacement, la détection ne marche que si le dossier garde son nom. |
 | **Un fichier renommé affiche un faux badge MAJ** | Un simple renommage ne déclenche rien. Si un badge apparaît quand même, retirez-le : il ne reviendra pas. |
 | **Contenu non autorisé visible** | Le plugin suit les droits Jellyfin. Vérifiez les restrictions de l'utilisateur. |
