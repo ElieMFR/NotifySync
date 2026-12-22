@@ -187,6 +187,14 @@ namespace NotifySync
                 return StatusCode(StatusCodes.Status503ServiceUnavailable, "Manager not initialized.");
             }
 
+            // Tell the caller upfront when no collection is monitored, so the UI can
+            // explain "nothing to scan" instead of silently claiming success.
+            var enabledCollections = Plugin.Instance?.Configuration?.EnabledCollections;
+            if (enabledCollections == null || enabledCollections.Count == 0)
+            {
+                return Ok(new { Message = "No collections monitored", NoCollections = true });
+            }
+
             var nowTicks = DateTime.UtcNow.Ticks;
             var last = Interlocked.Read(ref _lastCollectionScanTime);
             if (new TimeSpan(nowTicks - last).TotalSeconds < 30
@@ -194,14 +202,6 @@ namespace NotifySync
             {
                 _logger.LogWarning("NotifySync: Collection scan rate-limited.");
                 return StatusCode(429, "Please wait 30 seconds.");
-            }
-
-            // Tell the caller upfront when no collection is monitored, so the UI can
-            // explain "nothing to scan" instead of silently claiming success.
-            var enabledCollections = Plugin.Instance?.Configuration?.EnabledCollections;
-            if (enabledCollections == null || enabledCollections.Count == 0)
-            {
-                return Ok(new { Message = "No collections monitored", NoCollections = true });
             }
 
             _ = Task.Run(() =>

@@ -35,7 +35,20 @@ namespace NotifySync
                 return Task.CompletedTask;
             }
 
-            return Task.Run(() => db.Vacuum(), cancellationToken);
+            var retentionDays = Plugin.Instance?.Configuration?.DeletedRetentionDays;
+            return Task.Run(
+                () =>
+                {
+                    // Also purged when a title is deleted, but a library nothing leaves would keep
+                    // its expired entries for good.
+                    if (retentionDays is int days)
+                    {
+                        db.PurgeExpiredDeletedItems(days);
+                    }
+
+                    db.Vacuum();
+                },
+                cancellationToken);
         }
 
         /// <inheritdoc />
