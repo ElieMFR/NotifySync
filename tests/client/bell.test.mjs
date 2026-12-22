@@ -424,6 +424,24 @@ check('"Scan collections" with none checked does not use up the 30 seconds', sca
 const scanFn = cs('NotificationManager.cs').split('public void ScanCollections(')[1].split('foreach (var collectionIdStr')[0];
 check('with the last collection unchecked, the stored member lists are dropped', /Count == 0\)\s*\{[^}]*RemoveStaleCollectionSnapshots\(/.test(scanFn));
 check('the weekly task purges the deletion log', /PurgeExpiredDeletedItems\(/.test(cs('DatabaseMaintenanceTask.cs')));
+// A configuration that could not be read is never written back; one save says so once.
+{
+    const run = async (loaded) => {
+        const S = { sent: 0, toasts: [], jellyfin: 0 };
+        const fields = { '#maxItemsSlider': { value: '10' }, '#deletedRetentionDays': { value: '30' }, '#manualLibraryIds': { value: '' } };
+        const page = { querySelector: s => fields[s] || { classList: { contains: () => false } }, querySelectorAll: () => [] };
+        const conf = new Function('Dashboard', 'showToast', 'CT', 'ApiClient', 'const o = {' + grab2('save: async function', 'window.NotifySyncConf = NotifySyncConf') + 'return o;')(
+            { showLoadingMsg() {}, hideLoadingMsg() {}, processPluginConfigurationUpdateResult() { S.jellyfin++; } },
+            (m, type) => S.toasts.push(type), {}, { updatePluginConfiguration: async () => { S.sent++; return {}; } });
+        Object.assign(conf, { config: {}, configLoaded: loaded, pageEl: () => page });
+        S.result = await conf.save();
+        return S;
+    };
+    const unread = await run(false), ok = await run(true);
+    check('settings that could not be read are not overwritten by Save', unread.sent === 0 && unread.result === false && unread.toasts.join() === 'error');
+    check('a save shows one confirmation, not two', ok.sent === 1 && ok.toasts.length + ok.jellyfin === 1);
+    check('the page records that the configuration was read', /this\.configLoaded = false;[\s\S]*?getPluginConfiguration[\s\S]*?this\.configLoaded = true;/.test(page));
+}
 api.setData([]);
 console.log(fail ? fail + ' test(s) failed.' : 'All tests passed.');
 process.exit(fail ? 1 : 0);
