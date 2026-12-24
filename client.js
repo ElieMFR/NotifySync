@@ -922,6 +922,7 @@
     };
     let tvFocusRow = null; // null = the first card, where the bell opens
     let tvFocusCard = null; // the card chosen with the arrows, found again after a redraw
+    let tvFocusFooter = null; // the footer button the cursor was on, if it was on one
     const tvCardId = (el) => { const x = el && el.querySelector ? el.querySelector('[data-dismiss]') : null; return x ? x.dataset.dismiss : null; };
     let panelOpenedAt = 0; // when the panel last opened, to tell a held OK's echo from a choice
     const focusTv = (el) => {
@@ -930,13 +931,16 @@
         el.scrollIntoView({ block: 'nearest' });
     };
 
-    // Which row takes the focus back. When the list shrank under the focus (the last card was
-    // taken out), the nearest row left is the footer, "Clear list": a stray OK there would
-    // empty everything. Stop on the card above it instead.
-    const tvRestoreIndex = (rows, wanted, first) => {
+    // Which footer button an element is, or null.
+    const tvFooterAction = (el) => el && el.classList && el.classList.contains('footer-tools') ? el.dataset.action : null;
+
+    // Which row takes the focus back. A footer button empties cards: a stray OK on it must not
+    // be possible unless the focus was already on that very button. Taking the last card out,
+    // or emptying a category, stops on the card above it instead.
+    const tvRestoreIndex = (rows, wanted, first, footer) => {
         let i = Math.min(wanted === null ? first : wanted, rows.length - 1);
-        const shrunk = wanted !== null && wanted > rows.length - 1;
-        if (shrunk && i > 0 && rows[i].length === 1 && rows[i][0].classList.contains('footer-tools')) i--;
+        const action = i > 0 ? tvFooterAction(rows[i][0]) : null;
+        if (action && action !== footer) i--;
         return i;
     };
 
@@ -948,9 +952,9 @@
         if (!rows.length) return;
         const first = rows.length > 1 && rows[0].length > 1 ? 1 : 0;
         const same = tvFocusCard ? rows.findIndex(r => tvCardId(r[0]) === tvFocusCard) : -1;
-        const to = same !== -1 ? same : tvRestoreIndex(rows, tvFocusRow, first);
+        const to = same !== -1 ? same : tvRestoreIndex(rows, tvFocusRow, first, tvFocusFooter);
         // Once the arrows have moved, the card that takes the focus is the one to follow.
-        if (tvFocusRow !== null) { tvFocusRow = to; tvFocusCard = tvCardId(rows[to][0]); }
+        if (tvFocusRow !== null) { tvFocusRow = to; tvFocusCard = tvCardId(rows[to][0]); tvFocusFooter = tvFooterAction(rows[to][0]); }
         focusTv(rows[to].find(p => p.classList.contains('active')) || rows[to][0]);
     };
 
@@ -1011,6 +1015,7 @@
         if (!rows[to]) return;
         tvFocusRow = to;
         tvFocusCard = tvCardId(rows[to][0]);
+        tvFocusFooter = tvFooterAction(rows[to][0]);
         focusTv(rows[to].find(p => p.classList.contains('active')) || rows[to][0]);
     }, true);
 
@@ -1052,7 +1057,10 @@
         if (allCards.some(i => i.IsFavorite)) {
             pillsHtml += `<div class="filter-pill ${activeFilter === '__fav' ? 'active' : ''}" data-category="__fav" tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">${T.filterFav}</div>`;
         }
+        // The pills are rewritten on every redraw: the cursor stays on the tab it was on.
+        const onPill = filterBar.contains(document.activeElement) ? document.activeElement.dataset.category : null;
         filterBar.innerHTML = pillsHtml;
+        if (onPill) focusTv(Array.from(filterBar.querySelectorAll('.filter-pill')).find(p => p.dataset.category === onPill));
 
         // Wire filter pills now — must stay clickable even when the current category becomes empty,
         // otherwise the user is trapped in the empty state and has to close/reopen the dropdown.
@@ -1318,9 +1326,12 @@
                     // on the server as well: dismissing a batch of new episodes silently
                     // took away the upgrade card the user had deliberately left alone.
                     const card = (allCards || []).find(c => (c.CardId || c.Id) === cardId);
-                    let memberIds = (card && card.MemberIds && card.MemberIds.length) ? card.MemberIds : [cardId];
+                    // Gone already: a second press on the X while the card was leaving. Sending its
+                    // CardId would dismiss the whole series, as everything after "#" is cut from the URL.
+                    if (!card) return;
+                    let memberIds = (card.MemberIds && card.MemberIds.length) ? card.MemberIds : [cardId];
                     // In "All" a library card also stands for the collection cards merged into it.
-                    if (activeFilter === 'All' && card && !isCollectionCard(card)) memberIds = memberIds.concat(twinIdsOf(memberIds));
+                    if (activeFilter === 'All' && !isCollectionCard(card)) memberIds = memberIds.concat(twinIdsOf(memberIds));
 
                     // Drop it from local state now instead of after the round-trip, so the
                     // list settles at the speed of the animation rather than the network's.
@@ -1433,6 +1444,7 @@
             panelOpenedAt = Date.now();
             tvFocusRow = null;
             tvFocusCard = null;
+            tvFocusFooter = null;
             restoreTvFocus(drop);
         } else { closeDropdown(); }
     };

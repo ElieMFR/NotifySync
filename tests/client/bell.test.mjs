@@ -122,11 +122,11 @@ const mkFetch = (res) => {
     check('a 304 with nothing newer stored keeps the list', r.api.data.length === 2 && !r.calls.includes('retry'));
 }
 // TV: the remote's focus after the last card goes, and syntax the Chromium 56 of older TVs rejects.
-const restore = new Function(grab('    const tvRestoreIndex', '    // A redraw replaces the elements') + '; return tvRestoreIndex;')();
-const row = (cls) => [{ classList: { contains: c => c === cls } }];
+const restore = new Function(grab('    const tvFooterAction', '    // A redraw replaces the elements') + '; return tvRestoreIndex;')();
+const row = (cls) => [{ classList: { contains: c => c === cls }, dataset: { action: 'clearall' } }];
 const rowsNow = [row('filter-pill'), row('dropdown-item'), row('dropdown-item'), row('footer-tools')];
 check('after the last card goes, focus stops on a card, not on "Clear list"', restore(rowsNow, 4, 1) === 2);
-check('a focus left on the footer stays there', restore(rowsNow, 3, 1) === 3);
+check('a focus left on the footer stays there', restore(rowsNow, 3, 1, 'clearall') === 3);
 check('focus on a middle card stays', restore(rowsNow, 2, 1) === 2);
 check('first open lands on the first card', restore(rowsNow, null, 1) === 1);
 // The panel's keyboard handler, cut out of client.js and run against stand-in elements.
@@ -441,6 +441,70 @@ check('the weekly task purges the deletion log', /PurgeExpiredDeletedItems\(/.te
     check('settings that could not be read are not overwritten by Save', unread.sent === 0 && unread.result === false && unread.toasts.join() === 'error');
     check('a save shows one confirmation, not two', ok.sent === 1 && ok.toasts.length + ok.jellyfin === 1);
     check('the page records that the configuration was read', /this\.configLoaded = false;[\s\S]*?getPluginConfiguration[\s\S]*?this\.configLoaded = true;/.test(page));
+}
+// TV: taking the last card out leaves the cursor on a card, never on a button that clears.
+{
+    const run = (footerWas, footerNow) => {
+        const els = [], pill = mkCard('filter-pill');
+        const k = mkKeys({ tv: true, els, pills: [pill, mkCard('filter-pill')] });
+        const make = (cls, action) => { const c = mkCard(cls); c.dataset = { action }; c.focus = () => { k.active = c; }; return c; };
+        const hero = make('hero-section'), card = make('dropdown-item'), last = make('dropdown-item'), footer = make('footer-tools', footerWas);
+        els.push(hero, card, last, footer);
+        k.active = hero;
+        k.press(40); k.press(40);
+        if (footerWas !== footerNow) {
+            // "Clear <category>" was pressed: its footer is replaced by another one.
+            k.press(40);
+            els.splice(0, els.length, hero, card, last, make('footer-tools', footerNow));
+        } else els.splice(2, 1);
+        k.active = null;
+        k.press(40);
+        return { k, card, footer: els[els.length - 1] };
+    };
+    const a = run('clearall', 'clearall');
+    check('TV, last card dismissed: the cursor stops on the card above, not on "Clear list"', a.k.active === a.card);
+    const b = run('clearcat', 'clearall');
+    check('TV, category cleared: the cursor does not move onto "Clear list"', b.k.active !== b.footer);
+}
+// A second press on the X of a card already on its way out must not reach the server.
+{
+    const handlerCode = grab("                document.addEventListener('ns-dismiss'", '                eventsRegistered = true;');
+    const sent = [];
+    const press = new Function('sent', `let handler, activeFilter = 'All';
+        const group = { Id: 'aaaaaaaa', CardId: 'aaaaaaaa#new#e1', MemberIds: ['e1', 'e2'] };
+        let currentData = [{ Id: 'e1' }, { Id: 'e2' }, { Id: 'e3' }], allCards = [group], groupedData = [];
+        const document = { addEventListener: (t, fn) => { handler = fn; }, querySelector: () => null, getElementById: () => null };
+        const CSS = { escape: s => s }, setTimeout = () => 0, localStorage = { setItem() {}, removeItem() {} }, nsKey = k => k, stampData = () => {};
+        const isCollectionCard = () => false, twinIdsOf = () => [], removeCardInPlace = () => false, updateList = () => {}, restoreTvFocus = () => {};
+        const recalculateNewStatus = () => { allCards = currentData.some(i => i.Id === 'e1') ? [group] : []; };
+        const bulkDismissOnServer = async ids => { sent.push(ids.join()); return true; };
+        const dismissOnServer = async id => { sent.push(id); return true; };
+        ${handlerCode}; return id => handler({ detail: id });`)(sent);
+    await press('aaaaaaaa#new#e1');
+    await press('aaaaaaaa#new#e1');
+    check('a second press on a dismissed group card sends nothing more', sent.join('|') === 'e1,e2');
+}
+// A redraw rewrites the filter pills: the cursor stays on the tab it was on.
+{
+    const code = grab('    const updateList = (drop, syncOnly)', '        // Wire filter pills now') + '};';
+    const doc = { activeElement: null };
+    const mkPill = (category) => ({ dataset: { category }, focus() { doc.activeElement = this; }, scrollIntoView() {} });
+    let pills = [];
+    const bar = {
+        contains: x => pills.indexOf(x) !== -1,
+        querySelectorAll: () => pills,
+        set innerHTML(html) { pills = [...html.matchAll(/data-category="([^"]*)"/g)].map(m => mkPill(m[1])); },
+    };
+    const draw = new Function('document', 'bar', `let activeFilter = 'All';
+        const groupedData = [{ Category: 'Movie' }, { Category: 'Series' }], allCards = [], T = {};
+        const mergeCollectionTwins = c => c, capCardsPerCategory = c => c, orderedCategories = () => ['Movie', 'Series'], escapeHtml = s => s;
+        const focusTv = el => el && el.focus();
+        ${code}; return () => updateList({ querySelector: s => s === '.filter-bar' ? bar : {} });`)(doc, bar);
+    draw();
+    const movies = pills[1];
+    movies.focus();
+    draw();
+    check('a redraw keeps the cursor on the same filter tab', doc.activeElement !== movies && doc.activeElement === pills[1] && pills[1].dataset.category === 'Movie');
 }
 api.setData([]);
 console.log(fail ? fail + ' test(s) failed.' : 'All tests passed.');
