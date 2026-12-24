@@ -10,12 +10,12 @@
     "imageUrl": "https://raw.githubusercontent.com/ElieMFR/NotifySync/main/.github/banner.png",
     "versions": [
       {
-        "version": "6.1.2.1",
-        "changelog": "<a style='color:white;text-decoration:none' href=\"https://github.com/ElieMFR/NotifySync/releases/tag/6.1.2.1-beta\">🧪 <span style='text-decoration:underline'>Beta — Release Notes v6.1.2.1</span></a>",
+        "version": "6.1.2.2",
+        "changelog": "<a style='color:white;text-decoration:none' href=\"https://github.com/ElieMFR/NotifySync/releases/tag/6.1.2.2-beta\">🧪 <span style='text-decoration:underline'>Beta — Release Notes v6.1.2.2</span></a>",
         "targetAbi": "12.0.0.0",
-        "sourceUrl": "https://github.com/ElieMFR/NotifySync/releases/download/6.1.2.1-beta/NotifySync.zip",
-        "checksum": "483FB468E690C78ED196C65417DC461D",
-        "timestamp": "2026-12-22T12:02:00Z"
+        "sourceUrl": "https://github.com/ElieMFR/NotifySync/releases/download/6.1.2.2-beta/NotifySync.zip",
+        "checksum": "46F23A4849DF0E424855146D44D40AF3",
+        "timestamp": "2026-12-24T12:15:00Z"
       }
     ]
   }
