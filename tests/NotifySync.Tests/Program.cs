@@ -259,5 +259,83 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("a copy of another size is never taken for it", !MediaChangeDetector.IsTwinOfRemovedFile(new NotificationItem { Id = "o", Type = "Movie", Name = "Title", ProductionYear = 2001, Size = 11 }, removed, now, now));
 }
 
+// The read and dismiss routes write only ids the bell holds: an account could fill the database
+// with invented ones, as an unknown id was stored as sent.
+{
+    var series = Guid.NewGuid().ToString("N");
+    var held = new List<NotificationItem>
+    {
+        new NotificationItem { Id = "e1", SeriesId = series },
+        new NotificationItem { Id = "e2", SeriesId = series },
+        new NotificationItem { Id = "m1" },
+        new NotificationItem { Id = "col:c:i", RealItemId = "i" },
+    };
+    IReadOnlyList<string> Ids(params string[] asked) => NotificationIdRules.Resolve(held, asked);
+    Check("an invented id is not written", Ids("invented", Guid.NewGuid().ToString()).Count == 0);
+    Check("an invented id does not take the known ones with it", Ids("m1", "invented").SequenceEqual(new[] { "m1" }));
+    Check("a collection card id is kept", Ids("col:c:i").SequenceEqual(new[] { "col:c:i" }));
+    Check("a series id stands for its episodes", Ids(series).SequenceEqual(new[] { "e1", "e2" }));
+    Check("an id asked twice is written once", Ids("e1", series, "e1").OrderBy(x => x).SequenceEqual(new[] { "e1", "e2" }));
+    Check("empty ids are ignored", Ids(string.Empty).Count == 0);
+    var many = Enumerable.Range(0, 2000).Select(i => new NotificationItem { Id = "n" + i }).ToList();
+    Check("more than 500 known ids are all kept", NotificationIdRules.Resolve(many, many.Select(n => n.Id)).Count == 2000);
+}
+
+// A series moved or deleted: an episode written after its folder left is new, not part of the move.
+{
+    var root = Path.Combine(Path.GetTempPath(), "notifysync-test-" + Guid.NewGuid().ToString("N"));
+    var db = new NotificationDatabase(Path.Combine(root, "db"), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+    db.SaveDeletedItem("s1", "Show", "Series", null, 2020, null, null, "/tv/Show (2020)", null);
+    var folders = db.GetDeletedFolderPathsSince(DateTime.UtcNow.AddHours(-1));
+    var season = Directory.CreateDirectory(Path.Combine(root, "tv2", "Show (2020)", "Saison 01")).FullName;
+    string Episode(string name, DateTime written)
+    {
+        var path = Path.Combine(season, name);
+        System.IO.File.WriteAllText(path, name);
+        System.IO.File.SetLastWriteTimeUtc(path, written);
+        return path;
+    }
+
+    // EXG-027: a move keeps the file's date, or writes it before the old folder is removed.
+    Check("an episode written before its folder left is still recognised as moved", MediaChangeDetector.CameFromDeletedFolder(Episode("moved.mkv", DateTime.UtcNow.AddDays(-30)), folders, out _));
+    Check("an episode written after its folder left is new", !MediaChangeDetector.CameFromDeletedFolder(Episode("new.mkv", DateTime.UtcNow.AddMinutes(1)), folders, out _));
+    Check("a file whose date cannot be read is still recognised as moved", MediaChangeDetector.CameFromDeletedFolder(Path.Combine(season, "absent.mkv"), folders, out _));
+    try { Directory.Delete(root, true); } catch { /* the pooled connection may still hold the file */ }
+}
+
+// The log tells an absent File Transformation from a registration that failed.
+{
+    async Task<string> StartupLog()
+    {
+        var log = new ListLogger();
+        await new NotifySyncEntryPoint(log).StartAsync(CancellationToken.None);
+        return string.Join("\n", log.Lines);
+    }
+
+    var absent = await StartupLog();
+    Check("without File Transformation the log says it is not installed", absent.Contains("is not installed", StringComparison.Ordinal));
+
+    // An assembly of that name without the expected type: installed, and the registration fails.
+    System.Reflection.Emit.AssemblyBuilder
+        .DefineDynamicAssembly(new System.Reflection.AssemblyName("Jellyfin.Plugin.FileTransformation"), System.Reflection.Emit.AssemblyBuilderAccess.Run)
+        .DefineDynamicModule("m");
+    var broken = await StartupLog();
+    Check("a failed registration is not reported as not installed", !broken.Contains("is not installed", StringComparison.Ordinal));
+    Check("a failed registration says so and gives the manual line", broken.Contains("registration failed", StringComparison.Ordinal) && broken.Contains("/NotifySync/client.js", StringComparison.Ordinal));
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;
+
+internal sealed class ListLogger : Microsoft.Extensions.Logging.ILogger<NotifySyncEntryPoint>
+{
+    public List<string> Lines { get; } = new();
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+    public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        => Lines.Add(formatter(state, exception));
+}

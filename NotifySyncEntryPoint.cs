@@ -32,10 +32,17 @@ namespace NotifySync
         /// <inheritdoc />
         public Task StartAsync(CancellationToken cancellationToken)
         {
-            if (TryRegisterFileTransformation())
+            if (TryRegisterFileTransformation(out bool installed))
             {
                 _logger.LogInformation(
                     "NotifySync: Registered via File Transformation — automatic client.js injection into index.html (no file modification needed).");
+            }
+            else if (installed)
+            {
+                _logger.LogWarning(
+                    "NotifySync: The 'File Transformation' plugin is installed but the registration failed. "
+                    + "Update both plugins, or manually add this line before </body> in index.html: {ScriptTag}",
+                    ScriptTag);
             }
             else
             {
@@ -55,8 +62,10 @@ namespace NotifySync
         /// Tries to find the File Transformation plugin via reflection and register
         /// our transformation callback. Returns true on success.
         /// </summary>
-        private bool TryRegisterFileTransformation()
+        /// <param name="installed">True when its assembly is loaded, whatever the outcome.</param>
+        private bool TryRegisterFileTransformation(out bool installed)
         {
+            installed = false;
             try
             {
                 // Find the File Transformation assembly loaded by Jellyfin
@@ -69,6 +78,8 @@ namespace NotifySync
                     _logger.LogDebug("NotifySync: Assembly 'Jellyfin.Plugin.FileTransformation' not found.");
                     return false;
                 }
+
+                installed = true;
 
                 // Find the static PluginInterface.RegisterTransformation(JObject) method
                 Type? pluginInterface = ftAssembly.GetType("Jellyfin.Plugin.FileTransformation.PluginInterface");

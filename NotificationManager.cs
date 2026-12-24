@@ -200,22 +200,17 @@ namespace NotifySync
         }
 
         /// <summary>
-        /// Returns the IDs of all notifications matching a given item or series ID (without cloning).
-        /// Used by the Dismiss endpoint to resolve group dismissals efficiently.
+        /// Returns the IDs of the notifications held for the given item or series IDs (without
+        /// cloning). Used by the read and dismiss endpoints: an unknown ID gives nothing.
         /// </summary>
-        /// <param name="itemId">The item ID or series ID to match.</param>
+        /// <param name="itemIds">The item IDs or series IDs to match.</param>
         /// <returns>A list of matching notification IDs.</returns>
-        public IReadOnlyList<string> ResolveNotificationIds(string itemId)
+        public IReadOnlyList<string> ResolveNotificationIds(IEnumerable<string> itemIds)
         {
             try
             {
                 _dataLock.EnterReadLock();
-                var ids = _notifications
-                    .Where(n => n.Id == itemId || n.SeriesId == itemId)
-                    .Select(n => n.Id)
-                    .Distinct()
-                    .ToList();
-                return ids.Count > 0 ? ids : new List<string> { itemId };
+                return NotificationIdRules.Resolve(_notifications, itemIds);
             }
             finally
             {

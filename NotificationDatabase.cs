@@ -1147,7 +1147,7 @@ namespace NotifySync
                 connection.Open();
                 using var cmd = connection.CreateCommand();
                 cmd.CommandText = @"
-                    SELECT FilePath, Type FROM DeletedItems
+                    SELECT FilePath, Type, DeletedAt FROM DeletedItems
                     WHERE FilePath IS NOT NULL AND FilePath <> ''
                       AND Type IN ('Series', 'Season', 'Folder', 'MusicAlbum', 'MusicArtist')
                       AND DeletedAt > @Cutoff";
@@ -1157,7 +1157,10 @@ namespace NotifySync
                 {
                     if (!reader.IsDBNull(0))
                     {
-                        result.Add(new DeletedFolder(reader.GetString(0), reader.IsDBNull(1) ? string.Empty : reader.GetString(1)));
+                        result.Add(new DeletedFolder(
+                            reader.GetString(0),
+                            reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
+                            DateTime.Parse(reader.GetString(2), CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind)));
                     }
                 }
             }

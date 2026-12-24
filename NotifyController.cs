@@ -45,6 +45,9 @@ namespace NotifySync
         /// </summary>
         private const int ResolveGraceMinutes = 5;
 
+        // Ceiling on a list of ids sent by the bell: room for some 25,000 of them.
+        private const long MaxIdListBytes = 1024 * 1024;
+
         /// <summary>
         /// Fragments Jellyfin leaves in a title while the item is still named after its folder.
         /// Their presence means the metadata has not been applied yet.
@@ -416,6 +419,7 @@ namespace NotifySync
         /// <param name="userId">The user identifier.</param>
         /// <returns>An ActionResult indicating the status.</returns>
         [HttpPost("MarkRead")]
+        [RequestSizeLimit(MaxIdListBytes)]
         public async Task<ActionResult> MarkRead([FromQuery] string userId)
         {
             if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out _))
@@ -449,10 +453,20 @@ namespace NotifySync
                     return StatusCode(429, "Too many requests.");
                 }
 
-                NotificationManager.Instance.Db.BulkSetRead(normalizedUserId, itemIds);
-                NotificationManager.Instance.IncrementUserStateVersion(normalizedUserId);
-                InvalidateUserCache(normalizedUserId);
+                var knownIds = NotificationManager.Instance.ResolveNotificationIds(itemIds);
+                if (knownIds.Count > 0)
+                {
+                    NotificationManager.Instance.Db.BulkSetRead(normalizedUserId, knownIds);
+                    NotificationManager.Instance.IncrementUserStateVersion(normalizedUserId);
+                    InvalidateUserCache(normalizedUserId);
+                }
+
                 return Ok();
+            }
+            catch (BadHttpRequestException ex)
+            {
+                // The body passed the size limit: 413, not an error of ours.
+                return StatusCode(ex.StatusCode);
             }
             catch (Exception ex)
             {
@@ -498,7 +512,7 @@ namespace NotifySync
 
             // Resolve group dismiss: if itemId is a SeriesId, find all episode IDs (no clone overhead).
             // One transaction for the lot rather than a connection per episode.
-            var idsToDismiss = NotificationManager.Instance.ResolveNotificationIds(itemId);
+            var idsToDismiss = NotificationManager.Instance.ResolveNotificationIds(new[] { itemId });
             if (idsToDismiss.Count > 0)
             {
                 NotificationManager.Instance.Db.BulkSetDismissed(normalizedUserId, idsToDismiss);
@@ -516,6 +530,7 @@ namespace NotifySync
         /// <param name="userId">The user identifier.</param>
         /// <returns>An ActionResult indicating the status.</returns>
         [HttpPost("BulkDismiss/{userId}")]
+        [RequestSizeLimit(MaxIdListBytes)]
         public async Task<ActionResult> BulkDismiss([FromRoute] string userId)
         {
             if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out _))
@@ -551,30 +566,23 @@ namespace NotifySync
 
                 var normalizedUserId = NormalizeId(userId);
 
-                // Resolve group IDs: each itemId might be a SeriesId that maps to multiple episode IDs
-                var allIds = new List<string>();
-                foreach (var id in itemIds)
+                // Resolve group IDs: each itemId might be a SeriesId that maps to multiple episode IDs.
+                // Nothing known is not an error: the card may have left the bell meanwhile, and a
+                // refusal would put it back on screen.
+                var allIds = NotificationManager.Instance.ResolveNotificationIds(itemIds);
+                if (allIds.Count > 0)
                 {
-                    if (string.IsNullOrEmpty(id))
-                    {
-                        continue;
-                    }
-
-                    var resolved = NotificationManager.Instance.ResolveNotificationIds(id);
-                    allIds.AddRange(resolved);
+                    NotificationManager.Instance.Db.BulkSetDismissed(normalizedUserId, allIds);
+                    NotificationManager.Instance.IncrementUserStateVersion(normalizedUserId);
+                    InvalidateUserCache(normalizedUserId);
                 }
-
-                if (allIds.Count == 0)
-                {
-                    return BadRequest("No valid item IDs.");
-                }
-
-                NotificationManager.Instance.Db.BulkSetDismissed(normalizedUserId, allIds);
-                NotificationManager.Instance.IncrementUserStateVersion(normalizedUserId);
-                InvalidateUserCache(normalizedUserId);
 
                 _logger.LogDebug("NotifySync : BulkDismiss {Count} items for user {UserId}.", allIds.Count, userId);
                 return Ok();
+            }
+            catch (BadHttpRequestException ex)
+            {
+                return StatusCode(ex.StatusCode);
             }
             catch (Exception ex)
             {

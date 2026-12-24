@@ -1,3 +1,5 @@
+using System;
+
 namespace NotifySync
 {
     /// <summary>
@@ -12,11 +14,18 @@ namespace NotifySync
         /// </summary>
         /// <param name="path">Where the folder was.</param>
         /// <param name="type">Jellyfin's type for it — Series, Season or Folder.</param>
-        public DeletedFolder(string path, string type)
+        /// <param name="deletedAt">When it left, in UTC; null for the removal being processed.</param>
+        public DeletedFolder(string path, string type, DateTime? deletedAt = null)
         {
             Path = path;
             Type = type;
+            DeletedAt = deletedAt;
         }
+
+        /// <summary>
+        /// Gets when it left, in UTC.
+        /// </summary>
+        public DateTime? DeletedAt { get; }
 
         /// <summary>
         /// Gets where the folder was.

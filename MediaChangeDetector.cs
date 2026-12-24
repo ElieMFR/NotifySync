@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
@@ -287,6 +288,12 @@ namespace NotifySync
         /// episodes of every other series that numbers its seasons the same way — which is all
         /// of them.
         /// </para>
+        /// <para>
+        /// A file written after the folder left is not part of a move: a move has its files
+        /// written before the old folder goes. Without this, the next episode of a series just
+        /// moved or deleted was never announced. A file dated earlier than it arrived keeps
+        /// being taken for a moved one.
+        /// </para>
         /// </summary>
         /// <param name="filePath">The new file's path.</param>
         /// <param name="deletedFolders">Containers removed recently, fetched once per batch.</param>
@@ -301,6 +308,7 @@ namespace NotifySync
             }
 
             var segments = filePath.Split('/', '\\');
+            DateTime? written = null;
 
             foreach (var folder in deletedFolders)
             {
@@ -348,12 +356,32 @@ namespace NotifySync
                         continue;
                     }
 
+                    // The disk is read only once a folder name matches.
+                    if (folder.DeletedAt is DateTime left && (written ??= LastWritten(filePath)) > left)
+                    {
+                        break;
+                    }
+
                     matched = folder.Path;
                     return true;
                 }
             }
 
             return false;
+        }
+
+        // When the file was last written, in UTC. Unreadable or missing gives the oldest date
+        // there is, which leaves the folder rule as it was.
+        private static DateTime LastWritten(string path)
+        {
+            try
+            {
+                return System.IO.File.GetLastWriteTimeUtc(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                return DateTime.MinValue;
+            }
         }
 
         /// <summary>
