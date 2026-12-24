@@ -227,7 +227,6 @@
             .dismiss-btn:focus-visible { opacity:1; outline:2px solid #fff; outline-offset:2px; }
             @keyframes dismissSlide { to { opacity:0; transform:translateX(50px); height:0; padding:0; margin:0; overflow:hidden; } }
             .dismissing { animation: dismissSlide 0.3s ease-out forwards; }
-            .dropdown-item { transition: transform 0.2s ease, background 0.2s; }
             .dropdown-item .swipe-delete { position:absolute; right:0; top:0; bottom:0; width:80px; background:var(--ns-red); color:#fff; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; opacity:0; pointer-events:none; border-radius:0 0 0 0; }
             .dropdown-item.swiping .swipe-delete { opacity:1; pointer-events:auto; }
             .dropdown-header { display:flex; justify-content:space-between; padding:16px 20px; border-bottom: 1px solid var(--ns-border); background: rgba(0,0,0,0.3); align-items:center; flex-shrink: 0; }
@@ -263,7 +262,7 @@
             .hero-section .dismiss-btn { top:10px; right:10px; background:rgba(0,0,0,0.5); color:#fff; z-index:3; }
             .hero-section:hover .dismiss-btn { opacity:1; }
             .hero-section .dismiss-btn:hover { background:rgba(229,9,20,0.8); }
-            .hero-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background-size: cover; background-position: center center; transition: transform 5s ease; background-color: #1a1a2e; }
+            .hero-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background-color: #1a1a2e; }
             .hero-overlay { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(to top, var(--ns-glass) 5%, transparent 100%); }
             .hero-content { position: relative; z-index: 2; padding: 20px; width: 100%; }
             .hero-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; background: var(--ns-red); color: #fff; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 3px; display: inline-block; margin-bottom: 5px; box-shadow: 0 2px 5px rgba(0,0,0,0.5); text-transform: uppercase; }

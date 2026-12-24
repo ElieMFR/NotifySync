@@ -75,7 +75,7 @@ namespace NotifySync
                             SeasonId TEXT,
                             DateCreated TEXT NOT NULL,
                             Type TEXT NOT NULL,
-                            RunTimeTicks INTEGER,
+                            RunTimeTicks INTEGER, -- unused; an older version still writes it
                             ProductionYear INTEGER,
                             BackdropImageTags TEXT,
                             PrimaryImageTag TEXT,
@@ -99,7 +99,6 @@ namespace NotifySync
                             DismissedAt TEXT,
                             PRIMARY KEY (UserId, NotificationId)
                         );
-                        CREATE INDEX IF NOT EXISTS idx_uns_user ON UserNotificationState(UserId);
                         CREATE INDEX IF NOT EXISTS idx_uns_notif ON UserNotificationState(NotificationId);
 
                         CREATE TABLE IF NOT EXISTS CollectionSnapshots (
@@ -107,7 +106,6 @@ namespace NotifySync
                             ItemId TEXT NOT NULL,
                             PRIMARY KEY (CollectionId, ItemId)
                         );
-                        CREATE INDEX IF NOT EXISTS idx_cs_collection ON CollectionSnapshots(CollectionId);
 
                         CREATE TABLE IF NOT EXISTS DeletedItems (
                             Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -326,12 +324,12 @@ namespace NotifySync
             cmd.CommandText = @"
                 INSERT OR REPLACE INTO Notifications (
                     Id, RealItemId, Name, Category, SeriesName, SeriesId, SeasonId, DateCreated,
-                    Type, RunTimeTicks, ProductionYear, BackdropImageTags,
+                    Type, ProductionYear, BackdropImageTags,
                     PrimaryImageTag, IndexNumber, IndexNumberEnd, ParentIndexNumber,
                     IsUpgrade, FilePath, UpgradeKind, UpgradeDetail, Size
                 ) VALUES (
                     @Id, @RealItemId, @Name, @Category, @SeriesName, @SeriesId, @SeasonId, @DateCreated,
-                    @Type, @RunTimeTicks, @ProductionYear, @Backdrop,
+                    @Type, @ProductionYear, @Backdrop,
                     @Primary, @Index, @IndexEnd, @ParentIndex,
                     @IsUpgrade, @FilePath, @UpgradeKind, @UpgradeDetail, @Size
                 )";
@@ -345,7 +343,6 @@ namespace NotifySync
             var pSeasonId = cmd.Parameters.Add("@SeasonId", SqliteType.Text);
             var pDate = cmd.Parameters.Add("@DateCreated", SqliteType.Text);
             var pType = cmd.Parameters.Add("@Type", SqliteType.Text);
-            var pRun = cmd.Parameters.Add("@RunTimeTicks", SqliteType.Integer);
             var pYear = cmd.Parameters.Add("@ProductionYear", SqliteType.Integer);
             var pBack = cmd.Parameters.Add("@Backdrop", SqliteType.Text);
             var pPrim = cmd.Parameters.Add("@Primary", SqliteType.Text);
@@ -369,7 +366,6 @@ namespace NotifySync
                 pSeasonId.Value = (object?)item.SeasonId ?? DBNull.Value;
                 pDate.Value = item.DateCreated.ToString("O");
                 pType.Value = item.Type ?? string.Empty;
-                pRun.Value = (object?)item.RunTimeTicks ?? DBNull.Value;
                 pYear.Value = (object?)item.ProductionYear ?? DBNull.Value;
                 pBack.Value = JsonSerializer.Serialize(item.BackdropImageTags ?? new List<string>(), PluginJsonContext.Default.ListString);
                 pPrim.Value = (object?)item.PrimaryImageTag ?? DBNull.Value;
@@ -598,7 +594,6 @@ namespace NotifySync
                 int oSeriesId = reader.GetOrdinal("SeriesId");
                 int oDateCreated = reader.GetOrdinal("DateCreated");
                 int oType = reader.GetOrdinal("Type");
-                int oRunTimeTicks = reader.GetOrdinal("RunTimeTicks");
                 int oProductionYear = reader.GetOrdinal("ProductionYear");
                 int oBackdrop = reader.GetOrdinal("BackdropImageTags");
                 int oPrimary = reader.GetOrdinal("PrimaryImageTag");
@@ -626,7 +621,6 @@ namespace NotifySync
                         SeasonId = (oSeasonId < 0 || reader.IsDBNull(oSeasonId)) ? null : reader.GetString(oSeasonId),
                         DateCreated = DateTime.Parse(reader.GetString(oDateCreated), CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind),
                         Type = reader.GetString(oType),
-                        RunTimeTicks = reader.IsDBNull(oRunTimeTicks) ? null : reader.GetInt64(oRunTimeTicks),
                         ProductionYear = reader.IsDBNull(oProductionYear) ? null : reader.GetInt32(oProductionYear),
                         BackdropImageTags = reader.IsDBNull(oBackdrop) ? new List<string>() : JsonSerializer.Deserialize(reader.GetString(oBackdrop), PluginJsonContext.Default.ListString) ?? new List<string>(),
                         PrimaryImageTag = reader.IsDBNull(oPrimary) ? null : reader.GetString(oPrimary),

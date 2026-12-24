@@ -372,10 +372,9 @@ namespace NotifySync
         /// Sets the cleared timestamp for a user.
         /// </summary>
         /// <param name="userId">The user identifier.</param>
-        /// <param name="date">The ISO date string (optional, defaults to now).</param>
         /// <returns>An ActionResult indicating the status.</returns>
         [HttpPost("Clear/{userId}")]
-        public ActionResult SetCleared([FromRoute] string userId, [FromQuery] string? date)
+        public ActionResult SetCleared([FromRoute] string userId)
         {
             if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out _))
             {
@@ -387,19 +386,8 @@ namespace NotifySync
                 return Forbid();
             }
 
-            DateTime dt = string.IsNullOrEmpty(date) || !DateTime.TryParse(date, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var parsedDate)
-                ? DateTime.UtcNow
-                : parsedDate;
-
-            // A future date would permanently suppress the user's own notifications
-            // (every new item would be "older" than the cleared cutoff). Clamp to now.
-            var utcNow = DateTime.UtcNow;
-            if (dt.ToUniversalTime() > utcNow)
-            {
-                dt = utcNow;
-            }
-
-            long timestamp = dt.Ticks;
+            // The server's own clock: a date from the device could hide what comes later.
+            long timestamp = DateTime.UtcNow.Ticks;
 
             var normalizedId = NormalizeId(userId);
             NotificationManager.Instance?.SetUserCleared(userId, timestamp);

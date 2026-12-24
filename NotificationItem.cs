@@ -57,11 +57,6 @@ namespace NotifySync
         public string Type { get; set; } = string.Empty;
 
         /// <summary>
-        /// Gets or sets the runtime in ticks.
-        /// </summary>
-        public long? RunTimeTicks { get; set; }
-
-        /// <summary>
         /// Gets or sets the production year.
         /// </summary>
         public int? ProductionYear { get; set; }

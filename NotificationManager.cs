@@ -2271,7 +2271,6 @@ namespace NotifySync
                     // where this feature is the only announcement a title will ever get.
                     DateCreated = DateTime.UtcNow,
                     Type = item.GetType().Name,
-                    RunTimeTicks = item.RunTimeTicks,
                     ProductionYear = item.ProductionYear,
                     BackdropImageTags = item.ImageInfos.Where(i => i.Type == ImageType.Backdrop).Select(i => i.DateModified.Ticks.ToString(CultureInfo.InvariantCulture)).ToList(),
                     PrimaryImageTag = item.ImageInfos.Where(i => i.Type == ImageType.Primary).Select(i => i.DateModified.Ticks.ToString(CultureInfo.InvariantCulture)).FirstOrDefault(),
@@ -2380,7 +2379,6 @@ namespace NotifySync
                     // set ahead, stayed newer than every read date and kept the badge lit.
                     DateCreated = item.DateCreated.ToUniversalTime() > DateTime.UtcNow ? DateTime.UtcNow : item.DateCreated.ToUniversalTime(),
                     Type = item.GetType().Name,
-                    RunTimeTicks = item.RunTimeTicks,
                     ProductionYear = item.ProductionYear,
                     BackdropImageTags = item.ImageInfos.Where(i => i.Type == ImageType.Backdrop).Select(i => i.DateModified.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
                     PrimaryImageTag = item.ImageInfos.Where(i => i.Type == ImageType.Primary).Select(i => i.DateModified.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)).FirstOrDefault(),
