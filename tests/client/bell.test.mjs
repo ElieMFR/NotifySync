@@ -351,7 +351,7 @@ const clearTab = async (tab, { oldServer = false } = {}) => {
         return { ok: true, status: 200 };
     };
     const run = new Function('S', `let allCards = S.cards, currentData = S.cards, activeFilter = 'All', lastFetchTime = 0;
-        const getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, stampData = () => {}, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => null }, recalculateNewStatus = () => {}, selectFilter = () => {};
+        const removalStarts = () => {}, removalEnds = () => {}, getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, stampData = () => {}, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => null }, recalculateNewStatus = () => {}, selectFilter = () => {};
         const bulkDismissOnServer = async ids => S.bulk(ids), fetch = S.fetch; ${clearCode}; return clearCategoryNotifications;`)(S);
     await run(tab);
     return view();
@@ -366,7 +366,7 @@ check('against a server without that route, the titles on screen are still clear
     const drop = { style: { display: 'flex' } };
     const p = new Function('S', 'drop', `let activeFilter = 'Movies', currentData = S.data, allCards = S.data, lastFetchTime = 0;
         const unreadSeen = new Set(), recalculateNewStatus = () => {}, markReadOnServer = ids => S.marked.push(...ids), updateList = () => {};
-        const getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, stampData = () => {}, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => drop };
+        const removalStarts = () => {}, removalEnds = () => {}, getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), nsKey = k => k, stampData = () => {}, localStorage = { setItem() {}, removeItem() {} }, document = { getElementById: () => drop };
         const bulkDismissOnServer = async () => true, fetch = async () => ({ ok: true });
         ${grab('    const markVisibleAsRead', '    const fetchData')}
         ${clearCode};
@@ -475,7 +475,7 @@ check('the weekly task purges the deletion log', /PurgeExpiredDeletedItems\(/.te
         let currentData = [{ Id: 'e1' }, { Id: 'e2' }, { Id: 'e3' }], allCards = [group], groupedData = [];
         const document = { addEventListener: (t, fn) => { handler = fn; }, querySelector: () => null, getElementById: () => null };
         const CSS = { escape: s => s }, setTimeout = () => 0, localStorage = { setItem() {}, removeItem() {} }, nsKey = k => k, stampData = () => {};
-        const isCollectionCard = () => false, twinIdsOf = () => [], removeCardInPlace = () => false, updateList = () => {}, restoreTvFocus = () => {};
+        const removalStarts = () => {}, removalEnds = () => {}, isCollectionCard = () => false, twinIdsOf = () => [], removeCardInPlace = () => false, updateList = () => {}, restoreTvFocus = () => {};
         const recalculateNewStatus = () => { allCards = currentData.some(i => i.Id === 'e1') ? [group] : []; };
         const bulkDismissOnServer = async ids => { sent.push(ids.join()); return true; };
         const dismissOnServer = async id => { sent.push(id); return true; };
@@ -505,6 +505,235 @@ check('the weekly task purges the deletion log', /PurgeExpiredDeletedItems\(/.te
     movies.focus();
     draw();
     check('a redraw keeps the cursor on the same filter tab', doc.activeElement !== movies && doc.activeElement === pills[1] && pills[1].dataset.category === 'Movie');
+}
+// A list already on its way when something is removed: client.js's fetch, Clear and dismiss run together.
+const tick = () => new Promise(r => setImmediate(r));
+const mkBell = (start) => {
+    const S = { gets: [], posts: [], timers: [], inPlace: [], drawn: [], drop: null, store: new Map(), handler: null };
+    S.fetch = (url, opt) => { let done; const p = new Promise(r => { done = r; }); (opt.method === 'POST' ? S.posts : S.gets).push({ url, done }); return p; };
+    const code = [
+        grab('    const dismissOnServer', '    let userLang'),
+        grab('    // Stamp of the stored list', '    // Takes one card out'),
+        grab('    const fetchData', '    const loadFromCache'),
+        grab("                document.addEventListener('ns-dismiss'", '                eventsRegistered = true;'),
+    ].join('\n');
+    S.api = new Function('S', 'start', `let isFetching = false, lastFetchTime = 0, firstLoadDone = false, currentData = start, groupedData = start, allCards = start, previousDataIds = new Set(), pollTimeout = null, retryDelay = 2000, lastPulseTime = 0, dataOwner = null, activeFilter = 'All', lastRenderedHtml = null;
+        const unreadSeen = new Set(), console = { error() {} }, CSS = { escape: s => s };
+        const localStorage = { getItem: k => S.store.has(k) ? S.store.get(k) : null, setItem: (k, v) => S.store.set(k, String(v)), removeItem: k => S.store.delete(k) };
+        const document = { addEventListener: (t, fn) => { S.handler = fn; }, getElementById: () => S.drop, querySelector: () => null };
+        const setTimeout = (fn, ms) => { S.timers.push({ fn, ms }); return S.timers.length; }, clearTimeout = () => {};
+        const nsKey = k => 'ns-' + k, getUserId = () => 'u1', serverUrl = p => p, getAuthHeaders = () => ({}), fetch = S.fetch;
+        const updateBadge = () => {}, updateList = (d, syncOnly) => { if (d && !syncOnly) S.drawn.push(lastRenderedHtml); }, markVisibleAsRead = () => {}, selectFilter = () => {}, restoreTvFocus = () => {};
+        const isCollectionCard = () => false, twinIdsOf = () => [], removeCardInPlace = id => { S.inPlace.push(id); return false; };
+        const recalculateNewStatus = () => { allCards = currentData.slice(); groupedData = allCards; };
+        ${code};
+        return { fetchData, clearAllNotifications, clearCategoryNotifications, dismiss: id => S.handler({ detail: id }), resetThrottle: () => { lastFetchTime = 0; }, drawnAs: h => { lastRenderedHtml = h; }, get data() { return currentData; } };`)(S, start);
+    S.ids = () => S.api.data.map(i => i.Id).sort().join();
+    S.list = async (i, items, status = 200) => { if (!S.gets[i]) return; S.gets[i].done({ status, ok: status === 200, statusText: '', json: async () => items.map(x => Object.assign({}, x)), headers: { get: () => '"e' + i + '"' } }); await tick(); };
+    S.post = async (i, ok = true) => { S.posts[i].done({ ok, status: ok ? 200 : 500 }); await tick(); };
+    S.run = async () => { S.timers.splice(0).forEach(t => t.fn()); await tick(); };
+    return S;
+};
+const A = { Id: 'a', Category: 'Movies' }, B = { Id: 'b', Category: 'Movies' }, C = { Id: 'c', Category: 'Series' };
+{
+    const s = mkBell([A, B]);
+    s.api.fetchData(); s.api.dismiss('a'); await s.post(0); await s.list(0, [A, B]);
+    check('a list asked for before a dismiss does not bring the card back', s.ids() === 'b');
+    await s.run();
+    check('and the list is asked again', s.gets.length === 2);
+}
+{
+    const s = mkBell([A, B]);
+    s.api.fetchData(); s.api.dismiss('a'); await s.list(0, [A, B]);
+    check('a list answered while a dismiss is on its way does not bring the card back', s.ids() === 'b');
+    await s.post(0); await s.run();
+    check('and the list is asked again once the dismiss is done', s.gets.length === 2);
+    await s.list(1, [B, C]);
+    check('that new list is taken', s.ids() === 'b,c');
+}
+{
+    const s = mkBell([A, B]);
+    s.api.fetchData(); s.api.clearAllNotifications(); await s.post(0); await s.list(0, [A, B]);
+    await s.run();
+    check('a list asked for before "Clear list" does not bring the cards back', s.ids() === '' && s.gets.length === 2);
+}
+{
+    const s = mkBell([A, B, C]);
+    s.api.fetchData(); s.api.clearCategoryNotifications('Movies'); await tick(); await s.post(0); await s.post(1); await s.list(0, [A, B, C]);
+    await s.run();
+    check('a list asked for before "Clear <tab>" does not bring the cards back', s.ids() === 'c' && s.gets.length === 2);
+}
+{
+    const s = mkBell([A, B, C]);
+    s.api.dismiss('a'); s.api.dismiss('b'); await s.post(1); await s.post(0, false);
+    check('a refused dismiss puts back its own card, not one another dismiss took', s.ids() === 'a,c');
+    s.api.resetThrottle(); s.api.fetchData(); await s.list(0, [A, C]);
+    check('after a refused dismiss the next list is taken', s.gets.length === 1 && s.ids() === 'a,c');
+}
+{
+    const s = mkBell([A, B]);
+    s.api.dismiss('a'); await s.post(0, false); await s.run();
+    check('a dismiss refused before the card has slid out leaves it on screen', s.inPlace.length === 0);
+}
+{
+    // A swiped card carries inline styles that hide it: the same list must be drawn anew.
+    const s = mkBell([A, B]);
+    s.drop = { style: { display: 'flex' } }; s.api.drawnAs('same list');
+    s.api.dismiss('a'); await s.post(0, false);
+    check('a refused dismiss draws the list anew', s.drawn.length === 1 && s.drawn[0] === null);
+}
+{
+    const s = mkBell([A, B]);
+    s.api.clearCategoryNotifications('Movies'); await tick(); await s.post(0, false);
+    s.api.fetchData(); await s.list(0, [C]);
+    check('after a refused "Clear <tab>" the next list is taken', s.ids() === 'c');
+}
+// /Data answering with a server error while nothing is cached: asked again, further apart each time.
+for (const status of [500, 503]) {
+    const s = mkBell([]);
+    s.api.fetchData(); await s.list(0, [], status);
+    const first = s.timers.length ? s.timers[0].ms : 0;
+    await s.run();
+    check('a ' + status + ' on /Data is asked again', first > 0 && s.gets.length === 2);
+    if (s.gets.length === 2) await s.list(1, [], status);
+    check('and after a second ' + status + ' the wait is longer', s.timers.length === 1 && s.timers[0].ms > first);
+}
+// Keys pressed in the open panel outside TV mode: the video player listens on the document.
+{
+    const node = () => ({ style: {}, listeners: [], addEventListener(t, fn) { this.listeners.push([t, fn]); }, setAttribute() {} });
+    const parts = { '.list-container': node(), '.filter-bar': node() };
+    let drop = null, win = null;
+    const els = { 'notify-backdrop': node(), 'netflix-bell': { setAttribute() {}, focus() {} } };
+    const doc = { getElementById: id => id === 'notification-dropdown' ? drop : els[id] || null, createElement: () => Object.assign(node(), { querySelector: s => parts[s] || null }), body: { appendChild: el => { drop = el; } }, documentElement: { classList: { contains: () => false } }, activeElement: null };
+    const open = new Function('window', 'document', `let activeFilter = 'All', lastRenderedHtml = null, lastFetchTime = 0, retryDelay = 0, eventsRegistered = true;
+        const T = {}, forgetOtherAccount = () => {}, updateList = () => {}, markVisibleAsRead = () => {}, positionDropdown = () => {}, closeDropdown = () => {}, fetchData = () => Promise.resolve();
+        ${grab('    const isTvLayout', '    // syncOnly')}
+        ${grab('    const toggleDropdown', '    // ---- Bell installation')}
+        return toggleDropdown;`)({ addEventListener: (t, fn) => { win = fn; } }, doc);
+    open();
+    const press = (cls, key, own) => {
+        const target = { matches: s => s.split(', ').indexOf('.' + cls) !== -1, click() {} };
+        let stopped = false, reached = false;
+        const e = { key, keyCode: key === 'Enter' ? 13 : (key === ' ' ? 32 : 9), target, repeat: false, preventDefault() {}, stopPropagation() { stopped = true; }, stopImmediatePropagation() { stopped = true; } };
+        win(e);
+        if (!stopped) {
+            reached = true; // the target's own handler, or the button's click
+            drop.listeners.filter(l => l[0] === 'keydown').forEach(l => l[1](e));
+        }
+        return { target: reached, page: !stopped };
+    };
+    for (const [cls, name] of [['dropdown-item', 'a card'], ['filter-pill', 'a tab'], ['dismiss-btn', 'a cross']]) {
+        const space = press(cls, ' '), enter = press(cls, 'Enter');
+        check('PC, Space and Enter on ' + name + ' reach it and not the player behind', space.target && enter.target && !space.page && !enter.page);
+    }
+    check('PC, the other keys still reach the page', press('dropdown-item', 'Tab').page);
+}
+// A search for "metadata" or "dashboard" is not an admin page.
+{
+    const location = { hash: '', pathname: '/web/' };
+    const isAdminRoute = new Function('location', grab('    const isAdminRoute', '    // The pages for someone not signed in') + 'return isAdminRoute;')(location);
+    const at = (hash) => { location.hash = hash; return isAdminRoute(); };
+    check('a search for "metadata" keeps the bell', !at('#/search?query=metadata') && !at('#/search?query=dashboard'));
+    check('admin pages still have no bell', at('#/metadata') && at('#/dashboard/plugins') && at('#!/configurationpage?name=NotifySync'));
+}
+// Another account, or another language, on the same page.
+{
+    const attrs = {}, stored = { 'u1-language': 'pt-br' };
+    let user = 'u1';
+    const title = { textContent: 'What\'s New?' };
+    const els = {
+        'netflix-bell': { setAttribute: (k, v) => { attrs.bell = v; } },
+        'notification-dropdown': { style: { display: '' }, setAttribute: (k, v) => { attrs.panel = v; }, querySelector: s => s === '.header-title' ? title : null },
+    };
+    const lang = new Function('navigator', 'localStorage', 'document', 'getUserId', 'updateBadge', 'updateList', grab('    let userLang = navigator.language', '    // Absolute timestamp') + 'return { detect: detectJellyfinLang, get lang() { return userLang; } };')(
+        { language: 'en-US' }, { getItem: k => stored[k] || null }, { getElementById: id => els[id] || null }, () => user, () => {}, () => {});
+    lang.detect();
+    check('a change of language renames the bell, the panel and its title', attrs.bell === 'Notificações' && attrs.panel === 'Novidades' && title.textContent === 'Novidades');
+    user = 'u2'; lang.detect();
+    check('an account with no language of its own gets the browser\'s, not the previous one', lang.lang === 'en-US' && title.textContent === 'What\'s New?' && attrs.panel === 'What\'s New?');
+}
+// The admin page's script, cut out of ConfigurationPage.html and run against stand-in elements.
+const adminCode = 'const o = {' + grab2('load: async function', '// Version badge —') + grab2('renderCollections: async function', 'renderMap: function')
+    + grab2('addMapping: function', 'delMap: function') + grab2('loadDeletedItems: async function', 'refreshHistory: async function') + '}; return o;';
+const mkAdmin = ({ language = null, api = {} } = {}) => {
+    const S = { toasts: [], els: {}, tabs: [{ dataset: { tab: 'libraries' } }], rows: [] };
+    const el = () => ({ value: '', innerHTML: '', textContent: '', classList: { toggle() {}, add() {}, contains: () => false }, setAttribute() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [] });
+    S.page = { querySelector: s => S.els[s] || (S.els[s] = el()), querySelectorAll: s => s === '.ns-tab' ? S.tabs : [] };
+    S.page.querySelector('#deletedItemsTable').querySelectorAll = s => {
+        if (s !== 'tbody tr') return [];
+        const count = (S.els['#deletedItemsTable'].innerHTML.match(/<tr><td>/g) || []).length;
+        S.rows = Array.from({ length: count }, () => {
+            const cells = {}; const cell = k => cells[k] || (cells[k] = el());
+            return { cells, children: [cell('name'), { querySelector: () => cell('type') }], querySelector: sel => cell(sel.replace('.ns-', '')) };
+        });
+        return S.rows;
+    };
+    const stored = { 'u1-language': language };
+    const out = new Function('S', 'ApiClient', 'localStorage', `const navigator = { language: 'en-US' }, console = { error() {}, warn() {} };
+        const Dashboard = { showLoadingMsg() {}, hideLoadingMsg() {} }, applyTranslations = () => {}, showToast = (m, type) => S.toasts.push([m, type]);
+        ${grab2('const cfgStrings', 'function applyTranslations')}
+        const make = () => { ${adminCode} };
+        return { conf: make(), get CT() { return CT; } };`)(S, Object.assign({ getCurrentUserId: () => 'u1', getUrl: p => p }, api), { getItem: k => stored[k] || null });
+    S.conf = Object.assign(out.conf, { delSort: { col: 'DeletedAt', dir: 'desc' }, delPage: 1, delPageSize: 20, allDeleted: [], allCollections: [], config: {}, pluginId: 'p', pageEl: () => S.page, renderVersionBadge() {}, renderLibs: async () => {}, renderMap() {}, updateCounters() {}, filterList() {}, switchTab() {} });
+    Object.defineProperty(S, 'CT', { get: () => out.CT });
+    return S;
+};
+const html = (S, sel) => S.page.querySelector(sel).innerHTML;
+{
+    const s = mkAdmin({ api: { getPluginConfiguration: async () => { throw new Error('down'); } } });
+    await s.conf.load(s.page);
+    check('settings that cannot be read say so', s.toasts.some(t => t[0] === s.CT.errorMsg && t[1] === 'error')
+        && ['#libraryCheckboxes', '#collectionCheckboxes', '#mappingList', '#deletedItemsTable'].every(sel => html(s, sel).indexOf(s.CT.errorMsg) !== -1));
+    check('and the tabs still answer', typeof s.tabs[0].onclick === 'function');
+    check('and nothing can be saved over them', s.conf.configLoaded === false);
+}
+{
+    const s = mkAdmin({ api: { getItems: async () => { throw new Error('down'); } } });
+    await s.conf.renderCollections(s.page);
+    check('collections that could not be listed show an error, not "none"', html(s, '#collectionCheckboxes').indexOf(s.CT.errorMsg) !== -1 && html(s, '#collectionCheckboxes').indexOf(s.CT.noCollections) === -1);
+}
+{
+    let fail503;
+    const s = mkAdmin({ api: { ajax: () => new Promise((ok, ko) => { fail503 = ko; }) } });
+    const loading = s.conf.loadDeletedItems(s.page);
+    s.conf.renderDeletedItems(s.page); // a letter typed in the filter
+    check('filtering while the deletions load keeps "Loading"', html(s, '#deletedItemsTable').indexOf(s.CT.fetching) !== -1);
+    fail503(new Error('down')); await loading;
+    s.conf.renderDeletedItems(s.page);
+    check('filtering after they failed to load keeps the error', html(s, '#deletedItemsTable').indexOf(s.CT.errorMsg) !== -1);
+    const none = mkAdmin({ api: { ajax: async () => [] } });
+    await none.conf.loadDeletedItems(none.page);
+    check('a log that loaded empty says there is no deletion', html(none, '#deletedItemsTable').indexOf(none.CT.delEmpty) !== -1);
+}
+{
+    const s = mkAdmin();
+    s.conf.config = { CategoryMappings: [{ LibraryId: 'aaaa-1111', CategoryName: 'Old' }, { LibraryId: 'bbbb2222', CategoryName: 'Kept' }] };
+    s.page.querySelector('#mappingLibrarySelect').value = 'AAAA1111';
+    s.page.querySelector('#mappingCategoryInput').value = 'New';
+    s.conf.addMapping();
+    check('a second category for a library replaces its line, in place', s.conf.config.CategoryMappings.map(m => m.CategoryName).join() === 'New,Kept');
+    s.page.querySelector('#mappingLibrarySelect').value = 'cccc3333';
+    s.page.querySelector('#mappingCategoryInput').value = 'Third';
+    s.conf.addMapping();
+    check('another library gets a line of its own', s.conf.config.CategoryMappings.map(m => m.CategoryName).join() === 'New,Kept,Third');
+}
+{
+    const when = '2026-03-05T15:30:00Z';
+    const rows = [{ Name: 'x', Type: 'Movie', DeletedAt: when }, { Name: 'y', Type: 'Episode', DeletedAt: when }, { Name: 'z', Type: 'Audio', DeletedAt: when }];
+    const api = { getPluginConfiguration: async () => ({}), getItems: async () => ({ Items: [] }), ajax: async () => rows };
+    const opts = { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+    for (const [language, types] of [['pt-br', 'Filme,Episódio,Música'], ['fr', 'Film,Épisode,Musique'], ['en-us', 'Movie,Episode,Music']]) {
+        const s = mkAdmin({ language, api });
+        await s.conf.load(s.page);
+        check(language + ': the type column is translated', s.rows.map(r => r.cells.type.textContent).join() === types);
+        check(language + ': the deletion date follows Jellyfin\'s language', s.rows.length === 3 && s.rows[0].cells.date.textContent === new Date(when).toLocaleString(language, opts));
+        s.page.querySelector('#delSearch').value = types.split(',')[0];
+        s.conf.renderDeletedItems(s.page);
+        check(language + ': the filter finds a type by the word shown', s.rows.length === 1);
+    }
+    const s = mkAdmin({ language: 'xx_@bad', api });
+    await s.conf.load(s.page);
+    check('a language tag the browser rejects still draws the deletions', s.rows.length === 3 && s.rows[0].cells.date.textContent !== '');
 }
 api.setData([]);
 console.log(fail ? fail + ' test(s) failed.' : 'All tests passed.');

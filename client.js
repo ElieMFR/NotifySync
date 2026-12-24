@@ -104,15 +104,22 @@
         try {
             const userId = getUserId();
             if (!userId) return;
-            const jfLang = localStorage.getItem(userId + '-language') || userLang;
-            const key = langKey(jfLang);
-            if (T !== strings[key]) {
-                T = strings[key];
+            // An account with no language of its own takes the browser's, not the previous account's.
+            const jfLang = localStorage.getItem(userId + '-language') || navigator.language || 'en';
+            if (jfLang !== userLang) {
+                T = strings[langKey(jfLang)];
                 userLang = jfLang;
                 fmt = buildFormatters(userLang);
                 updateBadge();
+                // The names set when the bell and the panel were built.
+                const bell = document.getElementById('netflix-bell');
+                if (bell) bell.setAttribute('aria-label', T.bellLabel);
                 const drop = document.getElementById('notification-dropdown');
-                if (drop && drop.style.display === 'flex') updateList(drop);
+                if (!drop) return;
+                drop.setAttribute('aria-label', T.header);
+                const title = drop.querySelector('.header-title');
+                if (title) title.textContent = T.header;
+                if (drop.style.display === 'flex') updateList(drop);
             }
         } catch (e) { /* silently use browser fallback */ }
     };
@@ -491,16 +498,27 @@
     let ownStamp = '';
     const stampData = () => { ownStamp = Date.now().toString(); localStorage.setItem(nsKey('data-ts'), ownStamp); };
 
+    // A list the server built before a removal (dismiss, "Clear") may still hold what was removed.
+    // Removals are counted when they start and when they end, so fetchData can tell such a list apart.
+    let removalStamp = 0, removalsPending = 0, listDropped = false;
+    const removalStarts = () => { removalStamp++; removalsPending++; };
+    const removalEnds = () => {
+        removalStamp++;
+        removalsPending--;
+        if (removalsPending === 0 && listDropped) { listDropped = false; lastFetchTime = 0; fetchData(); }
+    };
+
     const clearAllNotifications = async () => {
         const userId = getUserId();
         if (!userId) return;
 
+        removalStarts();
         try {
             // No date sent: the server clears up to its own clock. The device's could be behind
             // and leave recent additions visible.
             const res = await fetch(serverUrl(`/NotifySync/Clear/${userId}`), { method: 'POST', headers: getAuthHeaders() });
             if (!res.ok) return;
-        } catch (e) { return; }
+        } catch (e) { return; } finally { removalEnds(); }
 
         currentData = [];
         groupedData = [];
@@ -536,9 +554,10 @@
         });
         if (idsToDismiss.length === 0) return;
 
+        removalStarts();
         for (let at = 0; at < idsToDismiss.length; at += 500) {
             const success = await bulkDismissOnServer(idsToDismiss.slice(at, at + 500));
-            if (!success) return;
+            if (!success) { removalEnds(); return; }
         }
 
         // The server keeps more titles than it sends: it takes the rest of the tab itself, or
@@ -548,6 +567,7 @@
         try {
             await fetch(serverUrl(`/NotifySync/ClearCategory/${userId}?${tab}`), { method: 'POST', headers: getAuthHeaders() });
         } catch (e) { }
+        removalEnds();
 
         // Remove from local data
         currentData = currentData.filter(i => !matches(i));
@@ -649,6 +669,14 @@
             if (pollTimeout) clearTimeout(pollTimeout);
             pollTimeout = setTimeout(fetchData, 50);
         };
+        // A removal on its way, or one that ran while the server was answering: leave this list.
+        const removalsBefore = removalStamp;
+        const outdated = () => {
+            if (removalsPending === 0 && removalStamp === removalsBefore) return false;
+            if (removalsPending > 0) listDropped = true; // removalEnds asks again
+            else askAgain();
+            return true;
+        };
         try {
             const lastEtag = localStorage.getItem(nsKey('etag')) || '';
             const headers = getAuthHeaders();
@@ -656,6 +684,7 @@
 
             const res = await fetch(serverUrl(`/NotifySync/Data?userId=${userId}`), { headers: headers });
             if (getUserId() !== userId) { askAgain(); return; }
+            if (outdated()) return;
 
             if (res.status === 304 && currentData.length === 0 && !firstLoadDone) {
                 // "Nothing changed" only means something if we still hold what it refers to.
@@ -690,6 +719,7 @@
             else if (res.ok) {
                 const json = await res.json();
                 if (getUserId() !== userId) { askAgain(); return; }
+                if (outdated()) return;
                 // Detect new items for pulse animation
                 const newIds = new Set(json.map(i => i.Id));
                 const hasNewItems = json.some(i => !previousDataIds.has(i.Id));
@@ -724,6 +754,15 @@
                 previousDataIds = newIds;
             } else {
                 console.error("NotifySync: Fetch failed", res.status, res.statusText);
+                // A server that is starting or busy: ask again, as after a network error. Not
+                // stamped below, or the throttle would swallow that retry.
+                if (res.status >= 500 || res.status === 429) {
+                    lastFetchTime = 0;
+                    if (pollTimeout) clearTimeout(pollTimeout);
+                    pollTimeout = setTimeout(fetchData, retryDelay);
+                    retryDelay = Math.min(retryDelay * 2, 60000);
+                    return;
+                }
             }
 
             const drop = document.getElementById('notification-dropdown');
@@ -1297,6 +1336,10 @@
             drop.setAttribute('role', 'dialog');
             drop.setAttribute('aria-label', T.header);
             document.body.appendChild(drop);
+            // Space and Enter stop at the panel: the video player listens on the document and
+            // paused on a key meant for a card, a tab or a ✕. Stopped on the way up: on window
+            // capture, in panelKeys, the key would never reach the button it was pressed on.
+            drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
 
             if (!eventsRegistered) {
                 document.addEventListener('ns-filter', (e) => { selectFilter(e.detail); });
@@ -1339,6 +1382,8 @@
                     // a card that vanishes here but survives on the server would come back
                     // on the next poll, which is more confusing than a card that never left.
                     const previousData = currentData;
+                    removalStarts();
+                    let refused = false;
                     currentData = currentData.filter(i => memberIds.indexOf(i.Id) === -1);
                     recalculateNewStatus();
 
@@ -1348,6 +1393,7 @@
                     const stepsUp = allCards.length > groupedData.length;
 
                     setTimeout(() => {
+                        if (refused) return; // the card is back: leave it on screen
                         const d = document.getElementById('notification-dropdown');
                         if (!stepsUp && removeCardInPlace(cardId)) {
                             // The DOM is now one card ahead of what we recorded. Bring the
@@ -1366,14 +1412,20 @@
                     const success = memberIds.length > 1
                         ? await bulkDismissOnServer(memberIds)
                         : await dismissOnServer(memberIds[0]);
+                    removalEnds();
                     if (success) {
                         localStorage.setItem(nsKey('data'), JSON.stringify(currentData)); stampData();
                         localStorage.removeItem(nsKey('etag')); // Force fresh fetch next time
                     } else {
-                        currentData = previousData;
+                        refused = true;
+                        // Only what this dismiss took: the whole previous list would also bring
+                        // back a card another dismiss removed meanwhile.
+                        const left = new Set(currentData.map(i => i.Id));
+                        currentData = currentData.concat(previousData.filter(i => memberIds.indexOf(i.Id) !== -1 && !left.has(i.Id)));
                         recalculateNewStatus();
                         if (el) el.classList.remove('dismissing');
                         const d = document.getElementById('notification-dropdown');
+                        lastRenderedHtml = null; // a swiped card keeps the styles that hid it
                         if (d) updateList(d);
                     }
                 });
@@ -1527,7 +1579,8 @@
     };
 
     const isAdminRoute = () => {
-        const route = (location.hash + ' ' + location.pathname).toLowerCase();
+        // The query is left out: searching for "metadata" or "dashboard" is not an admin page.
+        const route = (location.hash.split('?')[0] + ' ' + location.pathname).toLowerCase();
         // The metadata manager is a TOP-LEVEL route in 12, not a child of /dashboard —
         // verified in the web bundle's route table, where it is rendered right after
         // the "admin-dashboard-link" entry of the admin menu. It was the only admin
