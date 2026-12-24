@@ -223,7 +223,7 @@
             .dismiss-btn { position:absolute; top:6px; right:6px; background:rgba(255,255,255,0.1); border:none; color:#888; cursor:pointer; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:16px; line-height:1; opacity:0; transition:opacity 0.2s, background 0.2s; z-index:2; padding:0; font-family:'Material Icons'; }
             .dropdown-item:hover .dismiss-btn { opacity:1; }
             .dismiss-btn:hover { background:rgba(255,255,255,0.2); color:#fff; }
-            @media (pointer: coarse) { .dismiss-btn { opacity:0.6; } .dismiss-btn::after { content:''; position:absolute; top:-10px; right:-10px; bottom:-10px; left:-10px; border-radius:50%; } }
+            @media (pointer: coarse) { .dismiss-btn { opacity:1; color:#bbb; } .dismiss-btn::after { content:''; position:absolute; top:-10px; right:-10px; bottom:-10px; left:-10px; border-radius:50%; } }
             .dismiss-btn:focus-visible { opacity:1; outline:2px solid #fff; outline-offset:2px; }
             @keyframes dismissSlide { to { opacity:0; transform:translateX(50px); height:0; padding:0; margin:0; overflow:hidden; } }
             .dismissing { animation: dismissSlide 0.3s ease-out forwards; }
@@ -253,7 +253,7 @@
             .dropdown-thumb { width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity 0.3s; position:absolute; top:0; right:0; bottom:0; left:0; z-index:1; }
             .dropdown-thumb.music { object-fit:contain; }
             .dropdown-thumb.loaded { opacity:1; }
-            .dropdown-info { flex:1; display:flex; flex-direction:column; justify-content:center; min-width: 0; }
+            .dropdown-info { flex:1; display:flex; flex-direction:column; justify-content:center; min-width: 0; padding-right: 12px; }
             .dropdown-title { font-weight:600; font-size:13px; margin-bottom:2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
             .dropdown-subtitle { font-size:11px; color:#aaa; white-space: nowrap; overflow: hidden; line-height: 1.2; display: flex; }
             .dropdown-subtitle .sub-text { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; margin-left: 4px; }
@@ -285,6 +285,9 @@
             #notification-dropdown .dropdown-item:focus-visible .dismiss-btn, #notification-dropdown .hero-section:focus-visible .dismiss-btn { opacity: 0.8; }
             #notification-dropdown .filter-pill:focus-visible, #notification-dropdown .footer-tools:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
             #notification-dropdown .filter-pill.active:focus-visible { outline-offset: 2px; }
+            /* Read from a sofa: the panel is scaled 1.5 times, so these are 22 and 21px on screen. */
+            .layout-tv #notification-dropdown .dropdown-title { font-size: 15px; }
+            .layout-tv #notification-dropdown .dropdown-subtitle, .layout-tv #notification-dropdown .hero-sub { font-size: 14px; }
             .layout-tv #netflix-bell { width: auto; height: auto; }
             .layout-tv #netflix-bell .ns-badge { top: calc(50% - 1.2em); right: calc(50% - 1.2em); font-size: 0.6em; line-height: 1.3; min-width: 1.3em; padding: 0 0.4em; box-sizing: border-box; text-align: center; border-radius: 1em; }
             .layout-tv #notification-dropdown { transform: scale(1.5); transform-origin: top right; max-height: calc(80vh / 1.5); animation-name: nsSlideDownTv; }
@@ -866,6 +869,8 @@
     // been seen in the bell. The badges that describe an event — an upgrade, an addition to a
     // collection — stay: they remain true after the look.
     const showsBadge = (item) => !!item.IsUpgrade || isCollectionCard(item) || isUnreadCard(item);
+    // The stripe on a card's left edge: a library title already seen has none, like its badge.
+    const cardStyle = (item) => item.IsUpgrade ? 'style-upgrade' : (isCollectionCard(item) ? 'style-collection' : (showsBadge(item) ? 'style-new' : ''));
 
     // Returns the full badge text including the upgrade kind suffix when applicable.
     // Examples: "MAJ Qualité", "UPD Codec", or just "MAJ"/"UPD"/"NOUVEAU"/"NEW".
@@ -1188,7 +1193,7 @@
             const ownBadge = showsBadge(item) ? `<span class="item-badge" title="${badgeText}">${badgeText}</span>` : '';
             const collectionBadges = collectionBadgeTexts(item).map(t => `<span class="item-badge collection" title="${escapeHtml(t)}">${escapeHtml(t)}</span>`).join('');
             const badgeHtml = collectionBadges ? `<div class="ns-badge-row">${ownBadge}${collectionBadges}</div>` : ownBadge;
-            htmlParts.push(`<div class="dropdown-item ${item.IsUpgrade ? 'style-upgrade' : (isCollectionCard(item) ? 'style-collection' : 'style-new')}" data-item-id="${safeId}"${cardStop} data-nav="${navId}"><button class="dismiss-btn" title="${T.dismiss}" aria-label="${T.dismiss}" data-dismiss="${safeId}">close</button><div class="swipe-delete" aria-hidden="true">${T.dismiss}</div><div class="thumb-wrapper"><img data-src="${imgUrl}" alt="" decoding="async" class="dropdown-thumb ${isMusic ? 'music' : ''}" loading="lazy" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.removeAttribute('data-fallback')}else{this.style.display='none'}" data-fallback="${fallbackUrl}"><span class="material-icons" aria-hidden="true" style="color:#555;font-size:24px;">${isMusic ? 'album' : 'movie'}</span></div><div class="dropdown-info">${badgeHtml}<div class="dropdown-title" title="${title}">${title}${item.IsFavorite ? ` <span class="ns-fav" role="img" aria-label="${T.filterFav}">★</span>` : ''}</div><div class="dropdown-subtitle" title="${sub}"><span class="sub-time">${timeAgo(item.DateCreated)}${sub ? ' &bull;' : ''}</span><span class="sub-text">${sub}</span></div></div></div>`);
+            htmlParts.push(`<div class="dropdown-item ${cardStyle(item)}" data-item-id="${safeId}"${cardStop} data-nav="${navId}"><button class="dismiss-btn" title="${T.dismiss}" aria-label="${T.dismiss}" data-dismiss="${safeId}">close</button><div class="swipe-delete" aria-hidden="true">${T.dismiss}</div><div class="thumb-wrapper"><img data-src="${imgUrl}" alt="" decoding="async" class="dropdown-thumb ${isMusic ? 'music' : ''}" loading="lazy" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.removeAttribute('data-fallback')}else{this.style.display='none'}" data-fallback="${fallbackUrl}"><span class="material-icons" aria-hidden="true" style="color:#555;font-size:24px;">${isMusic ? 'album' : 'movie'}</span></div><div class="dropdown-info">${badgeHtml}<div class="dropdown-title" title="${title}">${title}${item.IsFavorite ? ` <span class="ns-fav" role="img" aria-label="${T.filterFav}">★</span>` : ''}</div><div class="dropdown-subtitle" title="${sub}"><span class="sub-time">${timeAgo(item.DateCreated)}${sub ? ' &bull;' : ''}</span><span class="sub-text">${sub}</span></div></div></div>`);
         });
 
         if (activeFilter === 'All') {

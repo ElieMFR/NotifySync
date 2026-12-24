@@ -9,7 +9,7 @@ const code = [
   grab('    const upgradeKindLabel', '    const formatEpisodeTitle'),
 ].join('\n');
 const T = { badgeNew: 'NEW', badgeUpgrade: 'UPD', badgeAdded: 'ADDED', badgeAddedTo: 'ADDED TO', kindQuality: 'Quality', kindCodec: 'Codec', kindAudio: 'Audio', kindAll: 'All' };
-const mk = new Function('T', 'state', `let activeFilter = state.f; let currentData = []; ${code}; return { processGrouping, upgradeBadgeText, unreadSeen, isUnreadCard, showsBadge, mergeCollectionTwins, twinIdsOf, collectionBadgeTexts, setData: d => { currentData = d; }, setF: f => { activeFilter = f; } };`);
+const mk = new Function('T', 'state', `let activeFilter = state.f; let currentData = []; ${code}; return { processGrouping, upgradeBadgeText, unreadSeen, isUnreadCard, showsBadge, mergeCollectionTwins, twinIdsOf, collectionBadgeTexts, cardStyle: typeof cardStyle === 'function' ? cardStyle : () => 'style-new', setData: d => { currentData = d; }, setF: f => { activeFilter = f; } };`);
 const api = mk(T, { f: 'All' });
 let fail = 0; const check = (n, ok) => { console.log((ok ? 'OK    ' : 'FAIL  ') + n); if (!ok) fail++; };
 const now = Date.now();
@@ -246,7 +246,7 @@ for (const id of ['favoritesToggle', 'enableDeletedToggle']) {
     const tag = (page.match(new RegExp('<div id="' + id + '"[^>]*>')) || [''])[0];
     check(id + ' is a keyboard switch', /role="switch"/.test(tag) && /tabindex="0"/.test(tag) && /aria-labelledby="/.test(tag) && /event\.key==='Enter'\|\|event\.key===' '/.test(tag));
 }
-check('switches show a focus outline', /\.ns-toggle:focus-visible \{ outline: 2px solid #fff/.test(page));
+check('switches show a focus outline', /\.ns-toggle:focus-visible \{ outline: 2px solid var\(--ns-focus\)/.test(page));
 check('the page has no hard-coded English accessible name left', !/aria-label="(Move up|Move down|Delete)"/.test(page) && /aria-label="' \+ CT\.moveUp/.test(page));
 check('the three languages carry the page labels', ['Monter', 'Move up', 'Subir'].every(t => page.includes('moveUp: "' + t + '"')) && ['Supprimer', 'Delete', 'Excluir'].every(t => page.includes('removeLabel: "' + t + '"')));
 check('the bell label comes from the dictionary', src.includes("setAttribute('aria-label', T.bellLabel)") && ['Notifications', 'Notificações'].every(t => src.includes('bellLabel: "' + t + '"')));
@@ -254,7 +254,7 @@ check('the bell label comes from the dictionary', src.includes("setAttribute('ar
 check('hero badges are in a flex row of their own', /\.ns-hero-badges \{ display: flex;/.test(src) && src.includes('<div class="ns-hero-badges">'));
 check('the hero markup no longer sets badges inline before the title', !/<div class="hero-content">\$\{showsBadge/.test(src));
 // Admin page a11y: the quota slider shows its focus and is named, its value is an <output>.
-check('quota slider thumb shows a focus ring (webkit and moz)', /\.ns-slider:focus-visible::-webkit-slider-thumb \{[^}]*outline: 2px solid #fff/.test(page) && /\.ns-slider:focus-visible::-moz-range-thumb \{[^}]*outline: 2px solid #fff/.test(page));
+check('quota slider thumb shows a focus ring (webkit and moz)', /\.ns-slider:focus-visible::-webkit-slider-thumb \{[^}]*outline: 2px solid var\(--ns-focus\)/.test(page) && /\.ns-slider:focus-visible::-moz-range-thumb \{[^}]*outline: 2px solid var\(--ns-focus\)/.test(page));
 check('quota slider is named by the setting title', /<input type="range" id="maxItemsSlider"[^>]*aria-labelledby="i18n-quotaTitle"/.test(page) && page.includes('id="i18n-quotaTitle"'));
 check('quota value is an <output> tied to the slider', /<output id="maxItemsValue"[^>]*for="maxItemsSlider"/.test(page));
 // Admin page a11y: tabs say which one is selected and what they control.
@@ -277,7 +277,7 @@ check('every sortable header is focusable and carries aria-sort', (renderFn.matc
 const wireFn = grab2("// Wire sort handlers", '// Pagination handlers');
 check('Enter and Space sort a header', /th\.onkeydown = [^;]*'Enter'[^;]*' '/.test(wireFn.replace(/\s+/g, ' ')) && /th\.click\(\)/.test(wireFn));
 check('focus stays on the header after the table is redrawn', /th\[data-col="' \+ newCol/.test(wireFn) && /again\.focus\(\)/.test(wireFn));
-check('sortable headers show a focus outline', /\.ns-table th:focus-visible \{ outline: 2px solid #fff/.test(page));
+check('sortable headers show a focus outline', /\.ns-table th:focus-visible \{ outline: 2px solid var\(--ns-focus\)/.test(page));
 // Reduced motion and unshared names (audit 2026-11-22).
 check('settings page: reduced motion switches the panel animation and the transitions off',
     /@media \(prefers-reduced-motion: reduce\)[^}]*\.ns-panel \{ animation: none; \}/.test(page));
@@ -414,7 +414,7 @@ const mkTv = () => {
 check('the arrows of a mapping do not hover red like the bin', /\.ns-move-controls \.ns-icon-btn:hover:not\(:disabled\) \{[^}]*color: var\(--ns-text\)/.test(page));
 // One focus on the settings page: white, as in ElegantFin and in the bell.
 check('the settings page marks focus in white only', !/:focus(-visible)?[^{}]*\{[^}]*(outline|border-color):[^;}]*var\(--ns-accent\)/.test(page));
-check('buttons, tabs and arrows of the settings page show a focus outline', /\.ns-root button:focus-visible[^{]*\{ outline: 2px solid #fff;/.test(page));
+check('buttons, tabs and arrows of the settings page show a focus outline', /\.ns-root button:focus-visible[^{]*\{ outline: 2px solid var\(--ns-focus\);/.test(page));
 check('a card reached by keyboard shows its cross, as on TV', /\n\s*#notification-dropdown \.dropdown-item:focus-visible \.dismiss-btn, #notification-dropdown \.hero-section:focus-visible \.dismiss-btn \{ opacity: 0\.8; \}/.test(src));
 check('a tab of the bell answers the mouse', /\.filter-pill:hover:not\(\.active\) \{ background:/.test(src));
 // Rules of the server side, read in the sources (these classes need a running server).
@@ -735,6 +735,14 @@ const html = (S, sel) => S.page.querySelector(sel).innerHTML;
     await s.conf.load(s.page);
     check('a language tag the browser rejects still draws the deletions', s.rows.length === 3 && s.rows[0].cells.date.textContent !== '');
 }
+// Design: seen cards lose the "new" stripe, and the panel and settings stay readable.
+check('an unseen library card keeps its red stripe', api.cardStyle({ Id: 'n', IsNew: true }) === 'style-new');
+check('a seen library card has no stripe', api.cardStyle({ Id: 's', IsNew: false }) === '');
+check('a seen upgrade and a seen collection card keep theirs', api.cardStyle({ Id: 'u', IsNew: false, IsUpgrade: true }) === 'style-upgrade' && api.cardStyle({ Id: 'col:a:b', IsNew: false }) === 'style-collection');
+check('on touch screens the X is fully visible', /@media \(pointer: coarse\) \{ \.dismiss-btn \{ opacity:1; color:#bbb; \}/.test(src));
+check('the card text stops before the X', /\.dropdown-info \{[^}]*padding-right: ?12px/.test(src));
+check('on TV, card titles and subtitles reach 20px on screen', /\.layout-tv #notification-dropdown \.dropdown-title \{ font-size: 15px; \}/.test(src) && /\.layout-tv #notification-dropdown \.dropdown-subtitle, \.layout-tv #notification-dropdown \.hero-sub \{ font-size: 14px; \}/.test(src));
+check('the settings page takes its text colours from the theme', /--ns-text: var\(--jf-palette-text-primary, #f0f0f0\);/.test(page) && /--ns-text-dim: var\(--jf-palette-text-secondary, #9aa0a6\);/.test(page) && /--ns-focus: var\(--jf-palette-text-primary, #fff\);/.test(page) && !/rgba\(255, ?255, ?255/.test(page));
 api.setData([]);
 console.log(fail ? fail + ' test(s) failed.' : 'All tests passed.');
 process.exit(fail ? 1 : 0);

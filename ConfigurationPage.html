@@ -20,11 +20,12 @@
             .ns-root .ns-card { width: 100%; box-sizing: border-box; max-width: none; }
 
             :root {
-                --ns-card: rgba(255, 255, 255, 0.04);
-                --ns-card-hover: rgba(255, 255, 255, 0.07);
-                --ns-cfg-border: rgba(255, 255, 255, 0.1);
-                --ns-text: #f0f0f0;
-                --ns-text-dim: #9aa0a6;
+                --ns-card: rgba(128, 128, 128, 0.08);
+                --ns-card-hover: rgba(128, 128, 128, 0.14);
+                --ns-cfg-border: rgba(128, 128, 128, 0.25);
+                --ns-text: var(--jf-palette-text-primary, #f0f0f0);
+                --ns-text-dim: var(--jf-palette-text-secondary, #9aa0a6);
+                --ns-focus: var(--jf-palette-text-primary, #fff);
                 --ns-accent: #00a4dc;
                 --ns-success: #4caf50;
                 --ns-error: #e53935;
@@ -53,7 +54,7 @@
             .ns-version {
                 display: inline-block; margin-top: 4px;
                 padding: 2px 8px; border-radius: 12px;
-                background: rgba(255, 255, 255, 0.1); color: var(--ns-text-dim);
+                background: rgba(128, 128, 128, 0.25); color: var(--ns-text-dim);
                 font-size: 11px; font-weight: 600; letter-spacing: 0.3px;
             }
             .ns-version-link {
@@ -82,7 +83,7 @@
                 white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
                 flex-shrink: 0;
             }
-            .ns-tab:hover { color: var(--ns-text); background: rgba(255, 255, 255, 0.04); }
+            .ns-tab:hover { color: var(--ns-text); background: rgba(128, 128, 128, 0.1); }
             .ns-tab.active { color: var(--ns-accent); border-bottom-color: var(--ns-accent); }
             .ns-tab .ns-tab-count {
                 font-size: 11px; background: var(--ns-card); padding: 1px 7px;
@@ -111,7 +112,7 @@
             /* Quota slider */
             .ns-slider-row { display: flex; align-items: center; gap: 14px; }
             .ns-slider { flex: 1; -webkit-appearance: none; height: 6px; border-radius: 3px;
-                background: rgba(255, 255, 255, 0.1); outline: none; }
+                background: rgba(128, 128, 128, 0.25); outline: none; }
             .ns-slider::-webkit-slider-thumb {
                 -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
                 background: var(--ns-accent); cursor: pointer;
@@ -124,8 +125,8 @@
                 box-shadow: 0 0 0 4px rgba(0, 164, 220, 0.15);
             }
             /* The track has no outline (outline: none above): the focus shows on the thumb. */
-            .ns-slider:focus-visible::-webkit-slider-thumb { outline: 2px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 7px rgba(0, 164, 220, 0.25); }
-            .ns-slider:focus-visible::-moz-range-thumb { outline: 2px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 7px rgba(0, 164, 220, 0.25); }
+            .ns-slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ns-focus); outline-offset: 3px; box-shadow: 0 0 0 7px rgba(0, 164, 220, 0.25); }
+            .ns-slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--ns-focus); outline-offset: 3px; box-shadow: 0 0 0 7px rgba(0, 164, 220, 0.25); }
             .ns-slider-value {
                 min-width: 50px; text-align: center;
                 background: var(--ns-card-hover); border: 1px solid var(--ns-cfg-border);
@@ -140,7 +141,7 @@
                 border-radius: 6px; color: var(--ns-text); font-size: 13px;
                 box-sizing: border-box; transition: border-color 0.2s;
             }
-            .ns-search:focus { outline: none; border-color: #fff; }
+            .ns-search:focus { outline: none; border-color: var(--ns-focus); }
             .ns-search-wrap { position: relative; margin-bottom: 12px; }
             .ns-search-wrap .material-icons {
                 position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
@@ -168,7 +169,7 @@
                 display: flex; align-items: center; padding: 8px 10px;
                 border-radius: 5px; transition: background 0.15s; cursor: pointer;
             }
-            .ns-check-row:hover { background: rgba(255, 255, 255, 0.05); }
+            .ns-check-row:hover { background: rgba(128, 128, 128, 0.1); }
             .ns-check-row.hidden { display: none; }
             .ns-check-row input[type="checkbox"] { margin: 0 10px 0 0; }
             .ns-check-row-name { color: var(--ns-text); font-size: 13px; flex: 1; }
@@ -195,7 +196,7 @@
                 background: rgba(0, 0, 0, 0.2); border-radius: 6px; margin-bottom: 6px;
                 gap: 12px; transition: background 0.15s;
             }
-            .ns-mapping-row:hover { background: rgba(255, 255, 255, 0.06); }
+            .ns-mapping-row:hover { background: rgba(128, 128, 128, 0.14); }
             /* Up/down arrow column — tap-friendly reorder, replaces the desktop-only
                HTML5 drag-and-drop which didn't work on mobile. */
             .ns-move-controls {
@@ -203,7 +204,7 @@
             }
             .ns-move-controls .ns-icon-btn { padding: 2px; }
             .ns-move-controls .ns-icon-btn .material-icons { font-size: 18px !important; }
-            .ns-move-controls .ns-icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); color: var(--ns-text); }
+            .ns-move-controls .ns-icon-btn:hover:not(:disabled) { background: rgba(128, 128, 128, 0.25); color: var(--ns-text); }
             .ns-move-controls .ns-icon-btn:disabled {
                 opacity: 0.25; cursor: not-allowed;
             }
@@ -225,7 +226,7 @@
             .ns-toggle-row label { color: var(--ns-text); font-size: 14px; flex: 1; }
             .ns-toggle {
                 position: relative; width: 44px; height: 24px;
-                background: rgba(255, 255, 255, 0.15); border-radius: 12px; cursor: pointer;
+                background: rgba(128, 128, 128, 0.4); border-radius: 12px; cursor: pointer;
                 transition: background 0.2s; flex-shrink: 0;
             }
             .ns-toggle::after {
@@ -233,7 +234,7 @@
                 width: 20px; height: 20px; background: #fff; border-radius: 50%;
                 transition: transform 0.2s;
             }
-            .ns-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+            .ns-toggle:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 3px; }
             .ns-toggle.on { background: var(--ns-accent); }
             .ns-toggle.on::after { transform: translateX(20px); }
 
@@ -246,14 +247,14 @@
                 background: var(--ns-card-hover); border: 1px solid var(--ns-cfg-border);
                 border-radius: 6px; color: var(--ns-text); font-size: 14px;
             }
-            .ns-number-input:focus { outline: none; border-color: #fff; }
+            .ns-number-input:focus { outline: none; border-color: var(--ns-focus); }
             .ns-textarea {
                 width: 100%; padding: 10px 14px; min-height: 70px;
                 background: var(--ns-card-hover); border: 1px solid var(--ns-cfg-border);
                 border-radius: 6px; color: var(--ns-text); font-size: 13px;
                 font-family: inherit; resize: vertical; box-sizing: border-box;
             }
-            .ns-textarea:focus { outline: none; border-color: #fff; }
+            .ns-textarea:focus { outline: none; border-color: var(--ns-focus); }
             .ns-select-input {
                 width: 100%; padding: 8px 12px;
                 background: var(--ns-card-hover); border: 1px solid var(--ns-cfg-border);
@@ -285,16 +286,16 @@
                 cursor: pointer; user-select: none; white-space: nowrap;
             }
             .ns-table th:hover { color: var(--ns-text); }
-            .ns-table th:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+            .ns-table th:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: -2px; }
             .ns-table th .sort-icon {
                 font-size: 14px !important; vertical-align: middle; opacity: 0.4; margin-left: 2px;
             }
             .ns-table th.sorted .sort-icon { opacity: 1; color: var(--ns-accent); }
             .ns-table td {
                 padding: 8px 12px; color: var(--ns-text);
-                border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+                border-bottom: 1px solid rgba(128, 128, 128, 0.1);
             }
-            .ns-table tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+            .ns-table tbody tr:hover { background: rgba(128, 128, 128, 0.08); }
             .ns-type-badge {
                 display: inline-block; padding: 2px 8px; border-radius: 10px;
                 font-size: 10px; font-weight: 600; text-transform: uppercase;
@@ -338,7 +339,7 @@
 
             /* Keyboard focus, white as in ElegantFin and in the bell. */
             .ns-root button:focus-visible, .ns-save-bar button:focus-visible, .ns-modal button:focus-visible,
-            .ns-root a:focus-visible, .ns-root select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+            .ns-root a:focus-visible, .ns-root select:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 2px; }
             .ns-tabs button:focus-visible { outline-offset: -2px; }
 
             /* Action buttons */
@@ -376,7 +377,7 @@
             .ns-toast {
                 position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
                 background: rgba(20, 20, 20, 0.95); border: 1px solid var(--ns-cfg-border);
-                color: var(--ns-text); padding: 12px 22px; border-radius: 30px;
+                color: #f0f0f0; padding: 12px 22px; border-radius: 30px;
                 font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none;
                 transition: all 0.3s ease; z-index: 1100; box-shadow: var(--ns-shadow);
                 display: inline-flex; align-items: center; gap: 10px;
@@ -396,7 +397,7 @@
             }
             .ns-modal-backdrop.show { display: flex; }
             .ns-modal {
-                background: #1a1a1a; border: 1px solid var(--ns-cfg-border);
+                background: var(--jf-palette-background-paper, #1a1a1a); border: 1px solid var(--ns-cfg-border);
                 border-radius: var(--ns-radius); padding: 22px 24px; max-width: 380px;
                 box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
             }
