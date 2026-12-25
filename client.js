@@ -951,6 +951,12 @@
     // open, Back to close. Outside TV mode none of this runs.
     const isTvLayout = () => document.documentElement.classList.contains('layout-tv');
     const TV_BACK_KEYS = [10009, 461, 27]; // Tizen, webOS, Escape
+    // The banner is 380 × 160 CSS px, and the TV panel is scaled 1.5 times: ask the server for the pixels
+    // the screen draws, three times the banner at most.
+    const heroSize = () => {
+        const s = Math.min(3, Math.max(1, (window.devicePixelRatio || 1) * (isTvLayout() ? 1.5 : 1)));
+        return `fillWidth=${Math.round(380 * s)}&fillHeight=${Math.round(160 * s)}`;
+    };
 
     // One row per stop, top to bottom: the categories when there is a choice, the large card,
     // each card, the footer.
@@ -1143,8 +1149,8 @@
             // Same rule as the list cards: a collection card's own Id is synthetic, so images go
             // through RealItemId — except on a group, whose Id is the series it stands for.
             const heroItemId = isGroup ? hero.Id : (hero.RealItemId || hero.Id);
-            let heroImg = (hero.BackdropImageTags && hero.BackdropImageTags[0]) ? client.getUrl(`Items/${encodeURIComponent(heroItemId)}/Images/Backdrop/0?tag=${encodeURIComponent(hero.BackdropImageTags[0])}&quality=70&fillWidth=380&fillHeight=160&format=webp`) : client.getUrl(`Items/${encodeURIComponent(hero.SeriesId || heroItemId)}/Images/Primary?quality=70&fillWidth=380&fillHeight=160&format=webp`);
-            if (isGroup && hero.SeriesId) heroImg = client.getUrl(`Items/${encodeURIComponent(hero.Id)}/Images/Backdrop/0?quality=70&fillWidth=380&fillHeight=160&format=webp`);
+            let heroImg = (hero.BackdropImageTags && hero.BackdropImageTags[0]) ? client.getUrl(`Items/${encodeURIComponent(heroItemId)}/Images/Backdrop/0?tag=${encodeURIComponent(hero.BackdropImageTags[0])}&quality=70&${heroSize()}&format=webp`) : client.getUrl(`Items/${encodeURIComponent(hero.SeriesId || heroItemId)}/Images/Primary?quality=70&${heroSize()}&format=webp`);
+            if (isGroup && hero.SeriesId) heroImg = client.getUrl(`Items/${encodeURIComponent(hero.Id)}/Images/Backdrop/0?quality=70&${heroSize()}&format=webp`);
 
             let heroTitle = escapeHtml(hero.Name), heroSub = '';
             if (!isGroup && hero.Type === 'Episode') {
@@ -1165,7 +1171,7 @@
             const heroBadges = heroBadgeList.length ? `<div class="ns-hero-badges">${heroBadgeList.join('')}</div>` : '';
             const safeHeroId = escapeHtml(hero.CardId || hero.Id);
             const heroNavId = escapeHtml(hero.NavId || hero.RealItemId || hero.Id);
-            const heroFallbackImg = client.getUrl(`Items/${encodeURIComponent(hero.SeriesId || heroItemId)}/Images/Primary?quality=70&fillWidth=380&fillHeight=160&format=webp`);
+            const heroFallbackImg = client.getUrl(`Items/${encodeURIComponent(hero.SeriesId || heroItemId)}/Images/Primary?quality=70&${heroSize()}&format=webp`);
             htmlParts.push(`<div class="hero-section"${cardStop} data-nav="${heroNavId}"><div class="hero-bg"><img src="${escapeHtml(heroImg)}" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.removeAttribute('data-fb')}else{this.style.display='none'}" data-fb="${escapeHtml(heroFallbackImg)}"></div><div class="hero-overlay"></div><button class="dismiss-btn" title="${T.dismiss}" aria-label="${T.dismiss}" data-dismiss="${safeHeroId}">close</button><div class="hero-content">${heroBadges}<div class="hero-title">${heroTitle}${hero.IsFavorite ? ` <span class="ns-fav" role="img" aria-label="${T.filterFav}">★</span>` : ''}</div><div class="hero-sub">${timeAgo(hero.DateCreated)}${heroSub ? ` &bull; ${heroSub}` : ''}</div></div></div>`);
         }
 

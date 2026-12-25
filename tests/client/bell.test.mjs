@@ -64,6 +64,13 @@ const eps = [mkEp('e0000001-0000-0000-0000-000000000001', 'Séries'), mkEp('e000
 api.setData(eps);
 const epCards = api.mergeCollectionTwins(api.processGrouping(eps));
 check('two groups of the same episodes become one card', epCards.length === 1 && epCards[0].IsGroup && epCards[0].AlsoIn.join() === 'Classiques');
+// The banner image: as many pixels as the screen draws (it was 380 × 160 everywhere, blurred on a TV).
+check('no banner image is asked at a fixed size', !src.includes('fillWidth=380&'));
+const sizeAt = (devicePixelRatio, tv) => new Function('window', 'isTvLayout', `${grab('    const heroSize', '    // One row per stop')}; return heroSize();`)({ devicePixelRatio }, () => tv);
+check('banner on a PC at 100 %', sizeAt(1, false) === 'fillWidth=380&fillHeight=160');
+check('banner on a TV counts the 1.5 scale', sizeAt(1, true) === 'fillWidth=570&fillHeight=240');
+check('banner on a dense TV screen', sizeAt(2, true) === 'fillWidth=1140&fillHeight=480');
+check('banner size is capped at three times', sizeAt(4, false) === 'fillWidth=1140&fillHeight=480');
 // Fetch and Clear, run on client.js with a stand-in localStorage and fetch.
 const fcode = [grab('    // Stamp of the stored list', '    const clearAllNotifications'), grab('    const clearAllNotifications', '    const clearCategoryNotifications'), grab('    const fetchData', '    const loadFromCache')].join('\n');
 const mkFetch = (res) => {
