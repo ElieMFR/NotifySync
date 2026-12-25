@@ -34,6 +34,7 @@
     <Compile Include="../../DeletedItemRecord.cs" />
     <Compile Include="../../NotificationUserState.cs" />
     <Compile Include="../../PluginJsonContext.cs" />
+    <Compile Include="../../SettingsDataRules.cs" />
   </ItemGroup>
 
   <ItemGroup>

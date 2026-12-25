@@ -429,8 +429,8 @@ const cs = (f) => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8'
 const scan = cs('NotifyController.cs').split('ScanCollectionsNow()')[1].split('[HttpGet("Client.js")]')[0];
 check('"Scan collections" with none checked does not use up the 30 seconds', scan.indexOf('NoCollections = true') > 0 && scan.indexOf('NoCollections = true') < scan.indexOf('_lastCollectionScanTime'));
 const scanFn = cs('NotificationManager.cs').split('public void ScanCollections(')[1].split('foreach (var collectionIdStr')[0];
-check('with the last collection unchecked, the stored member lists are dropped', /Count == 0\)\s*\{[^}]*RemoveStaleCollectionSnapshots\(/.test(scanFn));
-check('the weekly task purges the deletion log', /PurgeExpiredDeletedItems\(/.test(cs('DatabaseMaintenanceTask.cs')));
+check('with the last collection unchecked, the stored member lists are dropped', /Count == 0\)\s*\{[^}]*ForgetUncheckedCollections\(/.test(scanFn));
+check('the weekly task purges the deletion log', /PurgeDeletionLog\(/.test(cs('DatabaseMaintenanceTask.cs')));
 // A configuration that could not be read is never written back; one save says so once.
 {
     const run = async (loaded) => {

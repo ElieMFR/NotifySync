@@ -73,6 +73,11 @@ namespace NotifySync
         /// </summary>
         public static Plugin? Instance { get; private set; }
 
+        /// <summary>
+        /// Gets a value indicating whether the settings in memory are the administrator's own.
+        /// </summary>
+        public bool ConfigurationRead => _configurationRead;
+
         /// <inheritdoc />
         public override string Name => "NotifySync";
 

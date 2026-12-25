@@ -324,6 +324,34 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("a failed registration says so and gives the manual line", broken.Contains("registration failed", StringComparison.Ordinal) && broken.Contains("/NotifySync/client.js", StringComparison.Ordinal));
 }
 
+// Settings that could not be read are the defaults: nothing stored may be dropped on their word.
+{
+    var root = Path.Combine(Path.GetTempPath(), "notifysync-test-" + Guid.NewGuid().ToString("N"));
+    var db = new NotificationDatabase(root, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+    var defaults = new PluginConfiguration();
+    db.UpdateCollectionSnapshot("col", new[] { "film" });
+    db.SaveDeletedItem("old", "Old", "Movie", null, 2020, null, null, "/films/Old.mkv", null);
+    using (var sql = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + Path.Combine(root, "notifications.db")))
+    {
+        sql.Open();
+        using var cmd = sql.CreateCommand();
+        cmd.CommandText = "UPDATE DeletedItems SET DeletedAt = @d";
+        cmd.Parameters.AddWithValue("@d", DateTime.UtcNow.AddDays(-100).ToString("O"));
+        cmd.ExecuteNonQuery();
+    }
+
+    SettingsDataRules.ForgetUncheckedCollections(db, defaults, settingsRead: false);
+    SettingsDataRules.PurgeDeletionLog(db, defaults, settingsRead: false);
+    Check("unread settings keep the collection member lists", db.GetCollectionSnapshot("col").Count == 1);
+    Check("unread settings keep the deletion log", db.GetDeletedItems().Count == 1);
+
+    SettingsDataRules.ForgetUncheckedCollections(db, defaults, settingsRead: true);
+    SettingsDataRules.PurgeDeletionLog(db, defaults, settingsRead: true);
+    Check("read settings with no collection forget the member lists", db.GetCollectionSnapshot("col").Count == 0);
+    Check("read settings purge the entries past the retention", db.GetDeletedItems().Count == 0);
+    try { Directory.Delete(root, true); } catch { /* the pooled connection may still hold the file */ }
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;
 

@@ -752,7 +752,7 @@ namespace NotifySync
                     if ((nowTicks - lastPurge) > TimeSpan.TicksPerDay)
                     {
                         Interlocked.Exchange(ref _lastPurgeTicks, nowTicks);
-                        _db.PurgeExpiredDeletedItems(config.DeletedRetentionDays);
+                        SettingsDataRules.PurgeDeletionLog(_db, config, Plugin.Instance!.ConfigurationRead);
                     }
                 }
                 catch (Exception ex)
@@ -2092,7 +2092,7 @@ namespace NotifySync
             {
                 // Nothing to scan, but the last collection just unchecked must be forgotten: kept,
                 // its old member list would announce everything added since when it is checked again.
-                _db.RemoveStaleCollectionSnapshots(config.EnabledCollections);
+                SettingsDataRules.ForgetUncheckedCollections(_db, config, Plugin.Instance!.ConfigurationRead);
                 return;
             }
 
