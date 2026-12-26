@@ -150,6 +150,7 @@ Go to **Dashboard → Plugins → NotifySync**.
 | [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin) | A streaming-inspired theme for PC, phone and TV (Jellyfin 12) |
 | [**Media Carousel**](https://github.com/peterdu1109/MediaCarousel) | Ranked rows on the home page, such as a Top 10 of what your users watch |
 | [**OpEdSync**](https://github.com/ElieMFR/OpEdSync) | The opening of your favorite anime, as soon as you open its page |
+| [**Méduse TV**](https://github.com/ElieMFR/MeduseTV) | Your Jellyfin on Android TV, with your theme and plugins, driven with the remote |
 
 NotifySync and ElegantFin work together on PC, mobile and TV.
 
@@ -297,6 +298,7 @@ Allez dans **Tableau de bord → Extensions → NotifySync**.
 | [**ElegantFin Cinema Edition**](https://github.com/ElieMFR/ElegantFin) | Un thème inspiré du streaming, sur PC, téléphone et TV (Jellyfin 12) |
 | [**Media Carousel**](https://github.com/peterdu1109/MediaCarousel) | Des rangées classées sur l'accueil, comme un Top 10 de ce que regardent vos utilisateurs |
 | [**OpEdSync**](https://github.com/ElieMFR/OpEdSync) | Le générique de vos animés préférés, dès que vous ouvrez leur page |
+| [**Méduse TV**](https://github.com/ElieMFR/MeduseTV) | Votre Jellyfin sur Android TV, avec votre thème et vos plugins, à la télécommande |
 
 NotifySync et ElegantFin fonctionnent ensemble sur PC, mobile et TV.
 
