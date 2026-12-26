@@ -96,7 +96,7 @@ namespace NotifySync
                             IsRead INTEGER NOT NULL DEFAULT 0,
                             IsDismissed INTEGER NOT NULL DEFAULT 0,
                             ReadAt TEXT,
-                            DismissedAt TEXT,
+                            DismissedAt TEXT, -- unused; an older version still writes it
                             PRIMARY KEY (UserId, NotificationId)
                         );
                         CREATE INDEX IF NOT EXISTS idx_uns_notif ON UserNotificationState(NotificationId);
@@ -758,15 +758,13 @@ namespace NotifySync
                     using var cmd = connection.CreateCommand();
                     cmd.Transaction = transaction;
                     cmd.CommandText = @"
-                        INSERT INTO UserNotificationState (UserId, NotificationId, IsDismissed, DismissedAt)
-                        VALUES (@UserId, @NotifId, 1, @Now)
+                        INSERT INTO UserNotificationState (UserId, NotificationId, IsDismissed)
+                        VALUES (@UserId, @NotifId, 1)
                         ON CONFLICT(UserId, NotificationId)
-                        DO UPDATE SET IsDismissed = 1, DismissedAt = @Now";
+                        DO UPDATE SET IsDismissed = 1";
                     var pUserId = cmd.Parameters.Add("@UserId", SqliteType.Text);
                     var pNotifId = cmd.Parameters.Add("@NotifId", SqliteType.Text);
-                    var pNow = cmd.Parameters.Add("@Now", SqliteType.Text);
                     pUserId.Value = userId;
-                    pNow.Value = DateTime.UtcNow.ToString("O");
 
                     foreach (var id in notificationIds)
                     {
@@ -891,7 +889,7 @@ namespace NotifySync
                 using var connection = new SqliteConnection(_connectionString);
                 connection.Open();
                 using var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT UserId, IsRead, IsDismissed, ReadAt, DismissedAt FROM UserNotificationState WHERE NotificationId = @NotifId";
+                cmd.CommandText = "SELECT UserId, IsRead, IsDismissed, ReadAt FROM UserNotificationState WHERE NotificationId = @NotifId";
                 cmd.Parameters.AddWithValue("@NotifId", notificationId);
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
@@ -901,8 +899,7 @@ namespace NotifySync
                         UserId = reader.GetString(0),
                         IsRead = reader.GetInt32(1) != 0,
                         IsDismissed = reader.GetInt32(2) != 0,
-                        ReadAt = reader.IsDBNull(3) ? null : reader.GetString(3),
-                        DismissedAt = reader.IsDBNull(4) ? null : reader.GetString(4)
+                        ReadAt = reader.IsDBNull(3) ? null : reader.GetString(3)
                     });
                 }
             }
@@ -937,19 +934,17 @@ namespace NotifySync
                     using var cmd = connection.CreateCommand();
                     cmd.Transaction = transaction;
                     cmd.CommandText = @"
-                        INSERT INTO UserNotificationState (UserId, NotificationId, IsRead, IsDismissed, ReadAt, DismissedAt)
-                        VALUES (@UserId, @NotifId, @IsRead, @IsDismissed, @ReadAt, @DismissedAt)
+                        INSERT INTO UserNotificationState (UserId, NotificationId, IsRead, IsDismissed, ReadAt)
+                        VALUES (@UserId, @NotifId, @IsRead, @IsDismissed, @ReadAt)
                         ON CONFLICT(UserId, NotificationId) DO UPDATE SET
                             IsRead = MAX(IsRead, excluded.IsRead),
                             IsDismissed = MAX(IsDismissed, excluded.IsDismissed),
-                            ReadAt = COALESCE(ReadAt, excluded.ReadAt),
-                            DismissedAt = COALESCE(DismissedAt, excluded.DismissedAt)";
+                            ReadAt = COALESCE(ReadAt, excluded.ReadAt)";
                     var pUserId = cmd.Parameters.Add("@UserId", SqliteType.Text);
                     var pNotifId = cmd.Parameters.Add("@NotifId", SqliteType.Text);
                     var pIsRead = cmd.Parameters.Add("@IsRead", SqliteType.Integer);
                     var pIsDismissed = cmd.Parameters.Add("@IsDismissed", SqliteType.Integer);
                     var pReadAt = cmd.Parameters.Add("@ReadAt", SqliteType.Text);
-                    var pDismissedAt = cmd.Parameters.Add("@DismissedAt", SqliteType.Text);
                     pNotifId.Value = notificationId;
 
                     foreach (var state in states)
@@ -958,7 +953,6 @@ namespace NotifySync
                         pIsRead.Value = state.IsRead ? 1 : 0;
                         pIsDismissed.Value = state.IsDismissed ? 1 : 0;
                         pReadAt.Value = (object?)state.ReadAt ?? DBNull.Value;
-                        pDismissedAt.Value = (object?)state.DismissedAt ?? DBNull.Value;
                         cmd.ExecuteNonQuery();
                     }
 

@@ -25,10 +25,5 @@ namespace NotifySync
         /// Gets or sets when the user read it, exactly as stored.
         /// </summary>
         public string? ReadAt { get; set; }
-
-        /// <summary>
-        /// Gets or sets when the user dismissed it, exactly as stored.
-        /// </summary>
-        public string? DismissedAt { get; set; }
     }
 }
