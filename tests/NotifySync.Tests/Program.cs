@@ -87,9 +87,9 @@ Check("card does not belong to another collection", !CollectionRules.BelongsTo(C
 Check("settings ids that do not parse are ignored", CollectionRules.MonitoredSet(new[] { colA.ToString("N"), "not-a-guid" }).SetEquals(onlyA));
 
 // Upgrade detection: what changed between the deleted file and the one that replaced it.
-static NotificationItem File(string path, long? size = null) => new NotificationItem { FilePath = path, Size = size };
+static NotificationItem MediaFile(string path, long? size = null) => new NotificationItem { FilePath = path, Size = size };
 string? Kind(string oldPath, string newPath, long? oldSize = null, long? newSize = null)
-    => MediaChangeDetector.ClassifyUpgrade(File(oldPath, oldSize), File(newPath, newSize));
+    => MediaChangeDetector.ClassifyUpgrade(MediaFile(oldPath, oldSize), MediaFile(newPath, newSize));
 
 Check("upgrade 1080p to 2160p is quality", Kind("/m/Film (2020) [WEBDL-1080p] [x264].mkv", "/m/Film (2020) [WEBDL-2160p] [x264].mkv") == "quality");
 Check("upgrade x264 to x265 is codec", Kind("/m/Film [1080p] [x264].mkv", "/m/Film [1080p] [x265].mkv") == "codec");
@@ -350,6 +350,104 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("read settings with no collection forget the member lists", db.GetCollectionSnapshot("col").Count == 0);
     Check("read settings purge the entries past the retention", db.GetDeletedItems().Count == 0);
     try { Directory.Delete(root, true); } catch { /* the pooled connection may still hold the file */ }
+}
+
+// D72: a file replaced at equal quality is not a new title. Jellyfin removes the old item and adds
+// another one; the card, when there was one, keeps its place and each account's state.
+{
+    using var server = new FakeServer();
+    var old = server.Film("Film", "/m/Film [1080p].mkv", 1000, minutesAgo: 600);
+    server.Add(old);
+    server.Manager.Db.BulkSetDismissed("u1", new[] { old.Id.ToString() });
+    var date = server.Card(old)!.DateCreated;
+    server.Remove(old);
+    var copy = server.Film("Film", "/m/Film (2001) [1080p].mkv", 1100);
+    server.Add(copy);
+    Check("D72 a file replaced at equal quality keeps the card's date", server.Card(copy)?.DateCreated == date);
+    Check("D72 it stays removed for the account that removed it", server.Manager.Db.GetUserStates("u1").TryGetValue(copy.Id.ToString(), out var state) && state.IsDismissed);
+}
+
+{
+    // Not in the bell before the replacement: nothing to announce.
+    using var server = new FakeServer();
+    var old = server.Film("Film", "/m/Film [1080p].mkv", 1000, minutesAgo: 600);
+    server.Remove(old);
+    var copy = server.Film("Film", "/m/Film (2001) [1080p].mkv", 1100);
+    server.Add(copy);
+    server.Update(copy);
+    Check("D72 a replaced file that had no card is not announced", server.Card(copy) == null);
+}
+
+{
+    // An episode arrives before Jellyfin links it to its series: the match comes with the update.
+    using var server = new FakeServer();
+    var old = server.Episode("Show", 1, 1, "/tv/Show/S01E01 [1080p].mkv", 1000, minutesAgo: 600);
+    server.Add(old);
+    var date = server.Card(old)!.DateCreated;
+    server.Remove(old);
+    var copy = server.Episode("Show", 1, 1, "/tv/Show/S01E01 v2 [1080p].mkv", 1100);
+    copy.SeriesName = null;
+    server.Add(copy);
+    copy.SeriesName = "Show";
+    server.Update(copy);
+    Check("D72 an episode linked to its series late still takes the old card's date", server.Card(copy)?.DateCreated == date);
+}
+
+{
+    using var server = new FakeServer();
+    var old = server.Film("Film", "/m/Film [1080p].mkv", 1000, minutesAgo: 600);
+    server.Add(old);
+    server.Remove(old);
+    var better = server.Film("Film", "/m/Film [2160p].mkv", 3000);
+    server.Add(better);
+    Check("D72 a better file is still announced as an upgrade", server.Card(better)?.IsUpgrade == true);
+    var track = server.Film("Intro", "/music/A/Intro.mp3", 10, minutesAgo: 600);
+    server.Remove(track);
+    var other = server.Film("Other", "/m/Other.mkv", 20);
+    server.Add(other);
+    Check("D72 an unrelated addition after a removal is announced", server.Card(other) != null);
+}
+
+// D73: "Regenerate history" keeps the date of the cards held: it decides what "Clear list" hides.
+{
+    using var server = new FakeServer();
+    var film = server.Film("Film", "/m/Film.mkv", 1000, minutesAgo: 600);
+    server.Add(film);
+    var date = server.Card(film)!.DateCreated;
+    film.DateCreated = DateTime.UtcNow; // the file was touched since
+    server.Manager.ManualHistoryScan(new Progress<double>(), CancellationToken.None);
+    Check("D73 regenerating keeps the date of a card", server.Card(film)?.DateCreated == date);
+}
+
+// D74: a moved series that was not in the bell is not announced later on.
+{
+    using var server = new FakeServer();
+    var old = server.Episode("Show", 1, 1, "/tv/Show/S01E01.mkv", 1000, minutesAgo: 600);
+    server.Remove(old);
+    var moved = server.Episode("Show", 1, 1, "/anime/Show/S01E01.mkv", 1000);
+    server.Add(moved);
+    Check("D74 a moved title that was not in the bell is not announced", server.Card(moved) == null);
+
+    // Days later the deletion log no longer explains it, and a metadata refresh reports the item.
+    using (var sql = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + Path.Combine(server.Plugin.PluginDataFolderPath, "notifications.db")))
+    {
+        sql.Open();
+        using var cmd = sql.CreateCommand();
+        cmd.CommandText = "DELETE FROM DeletedItems";
+        cmd.ExecuteNonQuery();
+    }
+
+    server.Update(moved);
+    Thread.Sleep(900);
+    Check("D74 nor at a later metadata refresh", server.Card(moved) == null);
+    var kept = server.Film("Film", "/m/Film.mkv", 500);
+    server.Add(kept);
+    server.Manager.ManualHistoryScan(new Progress<double>(), CancellationToken.None);
+    Check("D74 nor by regenerating the history", server.Card(moved) == null && server.Card(kept) != null);
+
+    // Removed from the library: the memory of the move goes with the item.
+    server.Remove(moved);
+    Check("D74 a removed item is judged afresh if it comes back", !server.Manager.Db.IsUnannounced(moved.Id.ToString()));
 }
 
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");

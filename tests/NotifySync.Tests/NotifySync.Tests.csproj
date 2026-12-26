@@ -12,35 +12,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The plugin's files are compiled here directly; only MediaChangeDetector needs the
-         Jellyfin types, through the same 12.0.0 packages as the plugin. -->
-    <Compile Include="../../AccessRules.cs" />
-    <Compile Include="../../CategoryClearRules.cs" />
-    <Compile Include="../../CollectionRules.cs" />
-    <Compile Include="../../IdHelper.cs" />
-    <Compile Include="../../NotificationIdRules.cs" />
-    <Compile Include="../../NotifySyncEntryPoint.cs" />
-    <Compile Include="../../NotifySyncTransformation.cs" />
-    <Compile Include="../../FileTransformationPayload.cs" />
-    <Compile Include="../../MediaChangeDetector.cs" />
-    <Compile Include="../../NotificationItem.cs" />
-    <Compile Include="../../DeletedFolder.cs" />
-    <Compile Include="../../TaskTexts.cs" />
-    <Compile Include="../../PluginDescription.cs" />
-    <Compile Include="../../FavoriteRules.cs" />
-    <Compile Include="../../PluginConfiguration.cs" />
-    <Compile Include="../../CategoryMapping.cs" />
-    <Compile Include="../../NotificationDatabase.cs" />
-    <Compile Include="../../DeletedItemRecord.cs" />
-    <Compile Include="../../NotificationUserState.cs" />
-    <Compile Include="../../PluginJsonContext.cs" />
-    <Compile Include="../../SettingsDataRules.cs" />
+    <!-- The plugin's files are compiled here directly, all of them: the fake server of
+         FakeServer.cs runs the real manager. Same 12.0.0 packages as the plugin. -->
+    <Compile Include="../../*.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Jellyfin.Controller" Version="12.0.0" />
     <PackageReference Include="Jellyfin.Model" Version="12.0.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.9" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
 </Project>

@@ -427,6 +427,16 @@ namespace NotifySync
         }
 
         /// <summary>
+        /// Takes back the notification of a file that has just been replaced by another.
+        /// </summary>
+        /// <param name="removedItemId">The id of the item that left.</param>
+        /// <returns>The old notification and its users' states, or null when it was not in the bell.</returns>
+        private (NotificationItem Notification, IReadOnlyList<NotificationUserState> States)? TakeReplaced(string removedItemId)
+            => _movedAway.TryRemove(removedItemId, out var taken) && taken.RemovedAtUtc >= MoveCandidateCutoffUtc()
+                ? (taken.Notification, taken.States)
+                : null;
+
+        /// <summary>
         /// The notification a title left behind in a folder Jellyfin reported gone without the
         /// files in it: still in the list, pointing at an item that no longer exists.
         /// </summary>
@@ -485,6 +495,15 @@ namespace NotifySync
         /// <returns><c>true</c> when it followed a move within the move window.</returns>
         private bool HasJustFollowedMove(string notificationId)
             => _followedMove.TryGetValue(notificationId, out var at) && at >= MoveCandidateCutoffUtc();
+
+        // A collection card has an id of its own and follows its collection, not the move.
+        private void KeepSilent(NotificationItem card)
+        {
+            if (card.RealItemId == null)
+            {
+                _db.AddUnannounced(card.Id);
+            }
+        }
 
         private void LoadUserCleared()
         {
@@ -762,6 +781,7 @@ namespace NotifySync
             }
 
             var itemId = e.Item.Id.ToString();
+            _db.RemoveUnannounced(itemId);
             var removedIds = new List<string>();
             var follows = new List<(NotificationItem To, string FromId)>();
             var explained = new List<string>();
@@ -843,6 +863,7 @@ namespace NotifySync
                         twin.Size);
                     movedCount++;
                     removedIds.Add(twin.Id);
+                    KeepSilent(twin);
                 }
 
                 foreach (var (twin, from) in folderTwins)
@@ -873,6 +894,7 @@ namespace NotifySync
                     movedCount++;
                     movedFromPath = from;
                     removedIds.Add(twin.Id);
+                    KeepSilent(twin);
                 }
 
                 // Gone for good unless the same file turns up in another library in a moment —
@@ -1104,10 +1126,28 @@ namespace NotifySync
                                     else
                                     {
                                         movedElsewhere = true;
+                                        _db.AddUnannounced(updatedNotif.Id);
                                         _logger.LogInformation(
                                             "NotifySync Move Detected (recovered on metadata refresh): {Name} | identical size ({Size} bytes) as a recently deleted copy — dropping its notification.",
                                             updatedNotif.Name,
                                             updatedNotif.Size);
+                                    }
+                                }
+                                else if (MediaChangeDetector.IsReplacement(deletedRecord, updatedNotif, MoveCandidateCutoffUtc()))
+                                {
+                                    // Replaced at equal quality: the old card carries on, and
+                                    // without one there is nothing to announce.
+                                    var previous = TakeReplaced(deletedRecord.ItemId);
+                                    if (previous != null)
+                                    {
+                                        FollowMove(updatedNotif, previous.Value.Notification);
+                                        followedStates = previous.Value.States;
+                                        followedFromId = previous.Value.Notification.Id;
+                                    }
+                                    else
+                                    {
+                                        movedElsewhere = true;
+                                        _db.AddUnannounced(updatedNotif.Id);
                                     }
                                 }
                                 else
@@ -1307,6 +1347,11 @@ namespace NotifySync
                             }
                         }
 
+                        if (!alreadyExists && _db.IsUnannounced(notif.Id))
+                        {
+                            continue;
+                        }
+
                         if (alreadyExists)
                         {
                             _logger.LogDebug(
@@ -1389,6 +1434,7 @@ namespace NotifySync
                                 movedFrom);
                             movedIn++;
                             movedInFrom = movedFrom;
+                            _db.AddUnannounced(notif.Id);
                             continue;
                         }
 
@@ -1438,6 +1484,26 @@ namespace NotifySync
                                     notif.Name,
                                     notif.Size);
                                 movedIn++;
+                                _db.AddUnannounced(notif.Id);
+                                continue;
+                            }
+                            else if (MediaChangeDetector.IsReplacement(deletedRecord, notif, MoveCandidateCutoffUtc()))
+                            {
+                                // Replaced at equal quality: not a new title. The old card, when
+                                // there was one, carries on under the new item.
+                                var previous = TakeReplaced(deletedRecord.ItemId);
+                                if (previous != null)
+                                {
+                                    FollowMove(notif, previous.Value.Notification);
+                                    followed.Add((notif, previous.Value.States, previous.Value.Notification.Id));
+                                    followedInBatch[notif.Id] = previous.Value.Notification;
+                                    newItems.Add(notif);
+                                    continue;
+                                }
+
+                                _logger.LogDebug("NotifySync: {Name} replaced a file at equal quality — not announced.", notif.Name);
+                                _db.MarkDeletedAsMatched(deletedRecord.Id, notif.Id);
+                                _db.AddUnannounced(notif.Id);
                                 continue;
                             }
                             else
@@ -1841,23 +1907,18 @@ namespace NotifySync
             _logger.LogInformation("NotifySync Scan Diagnostics: Types found: {Types}.", string.Join(", ", typeCounts.Select(kv => $"{kv.Key}={kv.Value}")));
             _logger.LogInformation("NotifySync Scan Diagnostics: Skipped (not in enabled library): {Skipped}, Skipped (null/error): {Null}.", skippedNotEnabled, skippedNull);
 
-            // Carry forward upgrade state from the current in-memory list. The scan
-            // recreates items from the library, which knows nothing about past upgrade
-            // detections — without this, a manual "Regenerate history" silently wipes
-            // every UPD/MAJ badge. DateCreated is carried too so the upgraded item keeps
-            // its bumped position — which NotifyController also compares against the last
-            // play date and the last read date, so losing it would resurrect watched items
-            // and re-light the counter for upgrades the user has already seen.
-            var upgradesById = new Dictionary<string, NotificationItem>(StringComparer.Ordinal);
+            // Carry forward what the cards held already know. The scan recreates items from the
+            // library, which knows nothing about past upgrade detections — without this, a manual
+            // "Regenerate history" silently wipes every UPD/MAJ badge. The date is carried for
+            // every card: NotifyController compares it against "Clear list", the last play date
+            // and the last read date, so a newer file date would resurrect cards a user removed.
+            var held = new Dictionary<string, NotificationItem>(StringComparer.Ordinal);
             try
             {
                 _dataLock.EnterReadLock();
                 foreach (var n in _notifications)
                 {
-                    if (n.IsUpgrade)
-                    {
-                        upgradesById[n.Id] = n;
-                    }
+                    held[n.Id] = n;
                 }
             }
             finally
@@ -1868,23 +1929,24 @@ namespace NotifySync
                 }
             }
 
-            if (upgradesById.Count > 0)
+            int carried = 0;
+            foreach (var notif in results)
             {
-                int carried = 0;
-                foreach (var notif in results)
+                if (held.TryGetValue(notif.Id, out var old))
                 {
-                    if (upgradesById.TryGetValue(notif.Id, out var old))
+                    notif.DateCreated = old.DateCreated;
+                    if (old.IsUpgrade)
                     {
                         notif.IsUpgrade = true;
                         notif.UpgradeKind = old.UpgradeKind;
                         notif.UpgradeDetail = old.UpgradeDetail;
-                        notif.DateCreated = old.DateCreated;
                         carried++;
                     }
                 }
-
-                _logger.LogInformation("NotifySync Scan: {Count} UPD badge(s) carried over from the previous state.", carried);
             }
+
+            _logger.LogInformation("NotifySync Scan: {Count} UPD badge(s) carried over from the previous state.", carried);
+            results.RemoveAll(n => !held.ContainsKey(n.Id) && _db.IsUnannounced(n.Id));
 
             // The library queries above never return collection notifications, and the collection
             // snapshot already counts their titles as known: dropped here, they never came back.

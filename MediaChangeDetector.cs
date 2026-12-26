@@ -476,6 +476,31 @@ namespace NotifySync
             => deletedSize.HasValue && addedSize.HasValue && deletedSize.Value > 0 && deletedSize.Value == addedSize.Value;
 
         /// <summary>
+        /// True when an arriving file stands in for one removed a moment ago: a replacement, not a
+        /// new title. The deletion log matches a film or a track on its name alone, so beyond an
+        /// episode's slot the two must also share a folder, or a film its year.
+        /// </summary>
+        /// <param name="removed">The deletion the arriving file matched.</param>
+        /// <param name="current">The notification of the arriving file.</param>
+        /// <param name="cutoffUtc">The oldest removal that still counts.</param>
+        /// <returns><c>true</c> when the file only replaces the one removed.</returns>
+        internal static bool IsReplacement(DeletedItemRecord removed, NotificationItem current, DateTime cutoffUtc)
+        {
+            if (removed.MatchedNotificationId != null || removed.DeletedAt.ToUniversalTime() < cutoffUtc)
+            {
+                return false;
+            }
+
+            return current.Type switch
+            {
+                "Episode" => true,
+                "Movie" when current.ProductionYear.HasValue && current.ProductionYear == removed.ProductionYear => true,
+                _ => !string.IsNullOrEmpty(removed.FilePath)
+                    && string.Equals(Path.GetDirectoryName(removed.FilePath), Path.GetDirectoryName(current.FilePath), StringComparison.OrdinalIgnoreCase),
+            };
+        }
+
+        /// <summary>
         /// True when an existing notification describes the same title as the item being
         /// removed, under a different id and with an identical size — i.e. the file has
         /// already been re-added somewhere else and this removal is the tail of a move.

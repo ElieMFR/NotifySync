@@ -101,6 +101,13 @@ namespace NotifySync
                         );
                         CREATE INDEX IF NOT EXISTS idx_uns_notif ON UserNotificationState(NotificationId);
 
+                        -- Items that arrived and were not announced on purpose: a title moved or
+                        -- replaced. Kept until the item is removed, so that no later refresh or
+                        -- history regeneration takes it for a new one.
+                        CREATE TABLE IF NOT EXISTS UnannouncedItems (
+                            ItemId TEXT PRIMARY KEY
+                        );
+
                         CREATE TABLE IF NOT EXISTS CollectionSnapshots (
                             CollectionId TEXT NOT NULL,
                             ItemId TEXT NOT NULL,
@@ -802,6 +809,46 @@ namespace NotifySync
             catch (Exception ex)
             {
                 _logger.LogError(ex, "NotifySync: Error deleting states for notification {NotifId}.", notificationId);
+            }
+        }
+
+        /// <summary>
+        /// Remembers an item that is not to be announced.
+        /// </summary>
+        /// <param name="itemId">The item.</param>
+        public void AddUnannounced(string itemId)
+            => RunOnUnannounced(cmd => cmd.CommandText = "INSERT OR IGNORE INTO UnannouncedItems (ItemId) VALUES (@ItemId)", itemId);
+
+        /// <summary>
+        /// Forgets an item: removed from the library, it is judged afresh if it comes back.
+        /// </summary>
+        /// <param name="itemId">The item.</param>
+        public void RemoveUnannounced(string itemId)
+            => RunOnUnannounced(cmd => cmd.CommandText = "DELETE FROM UnannouncedItems WHERE ItemId = @ItemId", itemId);
+
+        /// <summary>
+        /// True when an item is not to be announced.
+        /// </summary>
+        /// <param name="itemId">The item.</param>
+        /// <returns><c>true</c> when it was moved or replaced.</returns>
+        public bool IsUnannounced(string itemId)
+            => RunOnUnannounced(cmd => cmd.CommandText = "SELECT COUNT(*) FROM UnannouncedItems WHERE ItemId = @ItemId", itemId) > 0;
+
+        private long RunOnUnannounced(Action<SqliteCommand> statement, string itemId)
+        {
+            try
+            {
+                using var connection = new SqliteConnection(_connectionString);
+                connection.Open();
+                using var cmd = connection.CreateCommand();
+                statement(cmd);
+                cmd.Parameters.AddWithValue("@ItemId", itemId);
+                return cmd.ExecuteScalar() is long count ? count : 0;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "NotifySync: Error on the unannounced items for {ItemId}.", itemId);
+                return 0;
             }
         }
 
