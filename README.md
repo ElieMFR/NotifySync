@@ -90,12 +90,12 @@ Skip File Transformation in steps 1 and 2: add and install **NotifySync** only. 
 
 **Linux**
 ```bash
-sudo sed -i 's|</body>|    <script src="/NotifySync/client.js"></script>\n</body>|' /usr/share/jellyfin/web/index.html
+sudo sed -i 's|</body>|    <script defer src="/NotifySync/client.js"></script>\n</body>|' /usr/share/jellyfin/web/index.html
 ```
 
 **Docker**
 ```bash
-docker exec jellyfin sed -i 's|</body>|    <script src="/NotifySync/client.js"></script>\n</body>|' /jellyfin/jellyfin-web/index.html
+docker exec jellyfin sed -i 's|</body>|    <script defer src="/NotifySync/client.js"></script>\n</body>|' /jellyfin/jellyfin-web/index.html
 ```
 
 **Windows**: open this file in a text editor started as administrator:
@@ -107,7 +107,7 @@ C:\Program Files\Jellyfin\Server\jellyfin-web\index.html
 and paste this line just before `</body>`:
 
 ```html
-<script src="/NotifySync/client.js"></script>
+<script defer src="/NotifySync/client.js"></script>
 ```
 
 > [!WARNING]
@@ -238,12 +238,12 @@ Aux étapes 1 et 2, n'ajoutez et n'installez que **NotifySync**. Avant l'étape 
 
 **Linux**
 ```bash
-sudo sed -i 's|</body>|    <script src="/NotifySync/client.js"></script>\n</body>|' /usr/share/jellyfin/web/index.html
+sudo sed -i 's|</body>|    <script defer src="/NotifySync/client.js"></script>\n</body>|' /usr/share/jellyfin/web/index.html
 ```
 
 **Docker**
 ```bash
-docker exec jellyfin sed -i 's|</body>|    <script src="/NotifySync/client.js"></script>\n</body>|' /jellyfin/jellyfin-web/index.html
+docker exec jellyfin sed -i 's|</body>|    <script defer src="/NotifySync/client.js"></script>\n</body>|' /jellyfin/jellyfin-web/index.html
 ```
 
 **Windows** : ouvrez ce fichier dans un éditeur lancé en administrateur :
@@ -255,7 +255,7 @@ C:\Program Files\Jellyfin\Server\jellyfin-web\index.html
 et collez cette ligne juste avant `</body>` :
 
 ```html
-<script src="/NotifySync/client.js"></script>
+<script defer src="/NotifySync/client.js"></script>
 ```
 
 > [!WARNING]

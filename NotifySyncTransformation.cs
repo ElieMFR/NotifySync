@@ -8,7 +8,8 @@ namespace NotifySync
     /// </summary>
     public static class NotifySyncTransformation
     {
-        private const string ScriptTag = "<script src=\"/NotifySync/client.js\"></script>";
+        // Deferred: the page does not wait on the server for the bell before showing Jellyfin.
+        internal const string ScriptTag = "<script defer src=\"/NotifySync/client.js\"></script>";
 
         /// <summary>
         /// Called by File Transformation via reflection.
@@ -23,8 +24,8 @@ namespace NotifySync
                 return payload.Contents;
             }
 
-            // Already injected — return as-is
-            if (payload.Contents.Contains(ScriptTag, StringComparison.OrdinalIgnoreCase))
+            // Already injected, or added by hand in either form: return as-is
+            if (payload.Contents.Contains("src=\"/NotifySync/client.js\"", StringComparison.OrdinalIgnoreCase))
             {
                 return payload.Contents;
             }

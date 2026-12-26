@@ -450,6 +450,15 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("D74 a removed item is judged afresh if it comes back", !server.Manager.Db.IsUnannounced(moved.Id.ToString()));
 }
 
+// D79: the injected tag does not hold the page back, and an older hand-added tag is not doubled.
+{
+    string Injected(string html) => NotifySyncTransformation.Transform(new FileTransformationPayload { Contents = html });
+    Check("D79 the script loads without blocking the page", Injected("<body></body>").Contains("<script defer src=\"/NotifySync/client.js\"></script>", StringComparison.Ordinal));
+    var manual = "<body><script src=\"/NotifySync/client.js\"></script></body>";
+    Check("D79 a tag already there, the old form included, is left as it is", Injected(manual) == manual);
+    Check("D79 a second pass adds nothing", Injected(Injected("<body></body>")) == Injected("<body></body>"));
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;
 

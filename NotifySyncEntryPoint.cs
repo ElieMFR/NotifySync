@@ -16,8 +16,6 @@ namespace NotifySync
     /// </summary>
     public sealed class NotifySyncEntryPoint : IHostedService
     {
-        private const string ScriptTag = "<script src=\"/NotifySync/client.js\"></script>";
-
         private readonly ILogger<NotifySyncEntryPoint> _logger;
 
         /// <summary>
@@ -42,14 +40,14 @@ namespace NotifySync
                 _logger.LogWarning(
                     "NotifySync: The 'File Transformation' plugin is installed but the registration failed. "
                     + "Update both plugins, or manually add this line before </body> in index.html: {ScriptTag}",
-                    ScriptTag);
+                    NotifySyncTransformation.ScriptTag);
             }
             else
             {
                 _logger.LogWarning(
                     "NotifySync: The 'File Transformation' plugin is not installed. "
                     + "Install it for automatic injection, or manually add this line before </body> in index.html: {ScriptTag}",
-                    ScriptTag);
+                    NotifySyncTransformation.ScriptTag);
             }
 
             return Task.CompletedTask;
