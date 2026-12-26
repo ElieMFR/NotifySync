@@ -72,9 +72,9 @@
 
     let userLang = navigator.language || 'en';
     const strings = {
-        fr: { header: "Quoi de neuf ?", empty: "Vous êtes à jour !", loading: "Chargement…", clearAll: "Vider la liste", bellLabel: "Notifications", clearCat: "Vider", dismiss: "Retirer", badgeNew: "NOUVEAU", badgeAdded: "AJOUTÉ", badgeAddedTo: "AJOUTÉ À", badgeUpgrade: "MAJ", eps: "épisodes", eps1: "épisode", epPrefix: "Ép.", tracks: "pistes", tracks1: "piste", filterAll: "Tout", filterMovie: "Films", filterSeries: "Séries", filterMusic: "Musique", filterOther: "Autre", filterFav: "Favoris", kindQuality: "Qualité", kindCodec: "Codec", kindAudio: "Audio", kindAll: "Tout", season: "Saison", secToday: "Aujourd'hui", secWeek: "Cette semaine", secOlder: "Plus ancien" },
-        en: { header: "What's New?", empty: "You're all caught up!", loading: "Loading…", clearAll: "Clear list", bellLabel: "Notifications", clearCat: "Clear", dismiss: "Dismiss", badgeNew: "NEW", badgeAdded: "ADDED", badgeAddedTo: "ADDED TO", badgeUpgrade: "UPD", eps: "episodes", eps1: "episode", epPrefix: "Ep.", tracks: "tracks", tracks1: "track", filterAll: "All", filterMovie: "Movies", filterSeries: "Series", filterMusic: "Music", filterOther: "Other", filterFav: "Favorites", kindQuality: "Quality", kindCodec: "Codec", kindAudio: "Audio", kindAll: "All", season: "Season", secToday: "Today", secWeek: "This week", secOlder: "Earlier" },
-        pt: { header: "Novidades", empty: "Você está em dia!", loading: "Carregando…", clearAll: "Limpar lista", bellLabel: "Notificações", clearCat: "Limpar", dismiss: "Dispensar", badgeNew: "NOVO", badgeAdded: "ADICIONADO", badgeAddedTo: "ADICIONADO A", badgeUpgrade: "ATUAL.", eps: "episódios", eps1: "episódio", epPrefix: "Ep.", tracks: "faixas", tracks1: "faixa", filterAll: "Tudo", filterMovie: "Filmes", filterSeries: "Séries", filterMusic: "Música", filterOther: "Outros", filterFav: "Favoritos", kindQuality: "Qualidade", kindCodec: "Codec", kindAudio: "Áudio", kindAll: "Tudo", season: "Temporada", secToday: "Hoje", secWeek: "Esta semana", secOlder: "Mais antigos" }
+        fr: { header: "Quoi de neuf ?", empty: "Vous êtes à jour !", loading: "Chargement…", clearAll: "Vider la liste", bellLabel: "Notifications", clearCat: "Vider", clearFav: "Vider cet onglet", dismiss: "Retirer", badgeNew: "NOUVEAU", badgeAdded: "AJOUTÉ", badgeAddedTo: "AJOUTÉ À", badgeUpgrade: "MAJ", eps: "épisodes", eps1: "épisode", epPrefix: "Ép.", tracks: "pistes", tracks1: "piste", filterAll: "Tout", filterMovie: "Films", filterSeries: "Séries", filterMusic: "Musique", filterOther: "Autre", filterFav: "Favoris", kindQuality: "Qualité", kindCodec: "Codec", kindAudio: "Audio", season: "Saison", secToday: "Aujourd'hui", secWeek: "Cette semaine", secOlder: "Plus ancien" },
+        en: { header: "What's New?", empty: "You're all caught up!", loading: "Loading…", clearAll: "Clear list", bellLabel: "Notifications", clearCat: "Clear", clearFav: "Clear this tab", dismiss: "Dismiss", badgeNew: "NEW", badgeAdded: "ADDED", badgeAddedTo: "ADDED TO", badgeUpgrade: "UPD", eps: "episodes", eps1: "episode", epPrefix: "Ep.", tracks: "tracks", tracks1: "track", filterAll: "All", filterMovie: "Movies", filterSeries: "Series", filterMusic: "Music", filterOther: "Other", filterFav: "Favorites", kindQuality: "Quality", kindCodec: "Codec", kindAudio: "Audio", season: "Season", secToday: "Today", secWeek: "This week", secOlder: "Earlier" },
+        pt: { header: "Novidades", empty: "Você está em dia!", loading: "Carregando…", clearAll: "Limpar lista", bellLabel: "Notificações", clearCat: "Limpar", clearFav: "Limpar esta aba", dismiss: "Dispensar", badgeNew: "NOVO", badgeAdded: "ADICIONADO", badgeAddedTo: "ADICIONADO A", badgeUpgrade: "ATUAL.", eps: "episódios", eps1: "episódio", epPrefix: "Ep.", tracks: "faixas", tracks1: "faixa", filterAll: "Tudo", filterMovie: "Filmes", filterSeries: "Séries", filterMusic: "Música", filterOther: "Outros", filterFav: "Favoritos", kindQuality: "Qualidade", kindCodec: "Codec", kindAudio: "Áudio", season: "Temporada", secToday: "Hoje", secWeek: "Esta semana", secOlder: "Mais antigos" }
     };
     // A locale ("pt-BR", "fr-FR", "en-US"…) to a table above; English otherwise.
     const langKey = (lang) => {
@@ -840,10 +840,9 @@
     // Returns a localized label for the upgrade kind(s) — hybrid format:
     //   1 kind  → full word         "Quality" / "Codec" / "Audio"
     //   2 kinds → full words + "&"  "Codec & Audio" / "Quality & Audio"
-    //   3 kinds → single keyword    "Tout" / "All"
+    //   3 kinds → no suffix          "UPD" alone ("UPD All" said nothing)
     // The full-words form for 2 kinds reads naturally and still fits in the badge
-    // width (longest case "Quality & Codec" = 15 chars). The all-three case is rare
-    // enough that a single keyword is the cleanest summary.
+    // width (longest case "Quality & Codec" = 15 chars).
     const upgradeKindLabel = (item) => {
         if (!item.IsUpgrade || !item.UpgradeKind) return '';
         const fullMap = { quality: T.kindQuality, codec: T.kindCodec, audio: T.kindAudio };
@@ -851,7 +850,7 @@
         if (kinds.length === 0) return '';
         if (kinds.length === 1) return fullMap[kinds[0]];
         if (kinds.length === 2) return `${fullMap[kinds[0]]} & ${fullMap[kinds[1]]}`;
-        return T.kindAll;
+        return '';
     };
 
     // Opening the bell marks everything read at once, which would wipe any sign of what was
@@ -1208,8 +1207,9 @@
         if (activeFilter === 'All') {
             htmlParts.push(`<div class="footer-tools"${cardStop} data-action="clearall">${T.clearAll}</div>`);
         } else {
-            const catLabel = activeFilter === '__fav' ? T.filterFav : (T['filter' + activeFilter] || escapeHtml(activeFilter));
-            htmlParts.push(`<div class="footer-tools"${cardStop} data-action="clearcat" data-category="${escapeHtml(activeFilter)}">${T.clearCat} ${catLabel}</div>`);
+            // "Clear Favorites" read as dropping the favorites themselves.
+            const label = activeFilter === '__fav' ? T.clearFav : `${T.clearCat} ${T['filter' + activeFilter] || escapeHtml(activeFilter)}`;
+            htmlParts.push(`<div class="footer-tools"${cardStop} data-action="clearcat" data-category="${escapeHtml(activeFilter)}">${label}</div>`);
         }
         const finalHtml = htmlParts.join('');
 

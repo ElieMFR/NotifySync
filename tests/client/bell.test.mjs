@@ -661,7 +661,8 @@ for (const status of [500, 503]) {
 }
 // The admin page's script, cut out of ConfigurationPage.html and run against stand-in elements.
 const adminCode = 'const o = {' + grab2('load: async function', '// Version badge —') + grab2('renderCollections: async function', 'renderMap: function')
-    + grab2('addMapping: function', 'delMap: function') + grab2('loadDeletedItems: async function', 'refreshHistory: async function') + '}; return o;';
+    + grab2('addMapping: function', 'delMap: function') + grab2('loadDeletedItems: async function', 'refreshHistory: async function')
+    + grab2('save: async function', 'window.NotifySyncConf = NotifySyncConf;').replace(/\};\s*$/, '') + '}; return o;';
 const mkAdmin = ({ language = null, api = {} } = {}) => {
     const S = { toasts: [], els: {}, tabs: [{ dataset: { tab: 'libraries' } }], rows: [] };
     const el = () => ({ value: '', innerHTML: '', textContent: '', classList: { toggle() {}, add() {}, contains: () => false }, setAttribute() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [] });
@@ -801,6 +802,58 @@ check('the settings page takes its text colours from the theme', /--ns-text: var
 }
 // D80: Jellyfin 12 reads the Authorization header alone.
 check('D80 the legacy token header is gone', !src.includes('X-Emby-Token'));
+// D46: the settings say when nothing is tracked and when a category is not saved.
+{
+    const save = async (config, fields = {}) => {
+        const s = mkAdmin({ api: { updatePluginConfiguration: async () => ({}) } });
+        s.conf.config = config; s.conf.configLoaded = true;
+        Object.entries(fields).forEach(([sel, value]) => { s.page.querySelector(sel).value = value; });
+        await s.conf.save();
+        return { s, last: s.toasts[s.toasts.length - 1] };
+    };
+    const tracked = { EnabledLibraries: ['a'], CategoryMappings: [], ManualLibraryIds: [], EnabledCollections: [] };
+    let r = await save({ CategoryMappings: [] });
+    check('D46 saving with nothing tracked warns', r.last[1] === 'warn' && r.last[0] === r.s.CT.warnNothingTracked);
+    r = await save({ ...tracked }, { '#mappingCategoryInput': 'Anime' });
+    check('D46 saving with a category typed but not added warns', r.last[1] === 'warn' && r.last[0].includes('Anime'));
+    r = await save({ ...tracked });
+    check('D46 an ordinary save just says saved', r.last[1] === 'success');
+    const s = mkAdmin();
+    s.conf.config = { CategoryMappings: [] };
+    s.page.querySelector('#mappingCategoryInput').value = 'Anime';
+    s.conf.addMapping();
+    check('D46 "Add" without a library says so', s.toasts.length === 1 && s.toasts[0][1] === 'warn');
+}
+// D47 and D48: texts that said something else than what happens.
+{
+    check('D48 the Favorites tab clears "this tab"', /activeFilter === '__fav' \? T\.clearFav/.test(src));
+    check('D47 an upgrade of all three kinds reads as a plain upgrade', api.upgradeBadgeText({ Id: 'u', IsUpgrade: true, UpgradeKind: 'quality,codec,audio' }) === 'UPD');
+    const s = mkAdmin({ api: { ajax: async () => [{ Name: 'x', Type: 'Movie', DeletedAt: '2026-03-05T15:30:00Z' }] } });
+    await s.conf.loadDeletedItems(s.page);
+    s.page.querySelector('#delSearch').value = 'zzz';
+    s.conf.renderDeletedItems(s.page);
+    check('D47 a search with no result does not say the log is empty', html(s, '#deletedItemsTable').indexOf(s.CT.delNoMatch) !== -1);
+    check('D47 the orphan status no longer promises a 7 day wait', !/7 (jours|days|dias)",\s*$/m.test(page.split('delStatusOrphanTitle')[1].split('\n')[0]));
+}
+// D77: the "Status" column sorts, and a search goes back to the first page.
+{
+    const rows = [{ Name: 'a', Type: 'Movie', DeletedAt: '2026-03-05T15:30:00Z' }, { Name: 'b', Type: 'Movie', DeletedAt: '2026-03-05T15:30:00Z', MatchedNotificationId: 'n' }];
+    const s = mkAdmin({ api: { getPluginConfiguration: async () => ({}), getItems: async () => ({ Items: [] }), ajax: async () => rows } });
+    await s.conf.load(s.page);
+    s.conf.delSort = { col: 'Status', dir: 'desc' };
+    s.conf.renderDeletedItems(s.page);
+    const first = s.rows[0].cells.name.textContent;
+    s.conf.delSort.dir = 'asc';
+    s.conf.renderDeletedItems(s.page);
+    check('D77 sorting by status reorders the rows', first !== s.rows[0].cells.name.textContent);
+    s.conf.delPage = 3;
+    s.page.querySelector('#delSearch').oninput();
+    check('D77 a search starts on page 1', s.conf.delPage === 1);
+}
+// D35, D36: the deletions table fits the settings column, a long category name keeps its bin.
+check('D35 the table no longer forces 1000px', !/min-width: 1000px/.test(page));
+check('D35 a path is cut on one line', /\.ns-table td\.ns-path \{[^}]*text-overflow: ellipsis/.test(page));
+check('D36 a long category name wraps', /\.ns-mapping-info \{[^}]*min-width: 0[^}]*overflow-wrap: anywhere/.test(page));
 api.setData([]);
 console.log(fail ? fail + ' test(s) failed.' : 'All tests passed.');
 process.exit(fail ? 1 : 0);

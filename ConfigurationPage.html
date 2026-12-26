@@ -208,7 +208,7 @@
             .ns-move-controls .ns-icon-btn:disabled {
                 opacity: 0.25; cursor: not-allowed;
             }
-            .ns-mapping-info { flex: 1; color: var(--ns-text); font-size: 13px; }
+            .ns-mapping-info { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ns-text); font-size: 13px; }
             .ns-mapping-arrow { color: var(--ns-text-dim); margin: 0 6px; }
             .ns-mapping-cat { color: var(--ns-accent); font-weight: 600; }
             .ns-icon-btn {
@@ -275,12 +275,12 @@
             }
             .ns-table {
                 width: 100%; border-collapse: collapse; font-size: 13px;
-                /* Force a comfortable minimum width — the wrapper scrolls horizontally
-                   on small screens instead of squashing the 7 columns into 3. */
-                min-width: 1000px;
+                /* The 7 columns fit the settings column of a desktop; narrower than this, the
+                   wrapper scrolls sideways instead of squashing them into 3. */
+                min-width: 640px;
             }
             .ns-table th {
-                text-align: left; padding: 10px 12px; color: var(--ns-text-dim);
+                text-align: left; padding: 10px 6px; color: var(--ns-text-dim);
                 font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
                 background: rgba(0, 0, 0, 0.3); border-bottom: 1px solid var(--ns-cfg-border);
                 cursor: pointer; user-select: none; white-space: nowrap;
@@ -292,7 +292,7 @@
             }
             .ns-table th.sorted .sort-icon { opacity: 1; color: var(--ns-accent); }
             .ns-table td {
-                padding: 8px 12px; color: var(--ns-text);
+                padding: 8px 6px; color: var(--ns-text);
                 border-bottom: 1px solid rgba(128, 128, 128, 0.1);
             }
             .ns-table tbody tr:hover { background: rgba(128, 128, 128, 0.08); }
@@ -309,7 +309,8 @@
                needing a tooltip. word-break: break-all is safe for paths (no real words,
                just slash-separated segments). Row height adjusts to fit. */
             .ns-table td.ns-path {
-                max-width: 380px; white-space: normal; word-break: break-all;
+                /* One line, cut: the whole path is the cell's tooltip. */
+                max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
                 font-family: 'Consolas', 'Monaco', monospace; font-size: 11px;
                 color: var(--ns-text-secondary, #aaa); line-height: 1.4;
                 vertical-align: top;
@@ -748,7 +749,11 @@
                     delStatusMatched: "Remplacé", delStatusOrphan: "Orphelin",
                     typeMovie: "Film", typeEpisode: "Épisode", typeAudio: "Musique",
                     delStatusMatchedTitle: "Un nouvel item a remplacé ce fichier supprimé",
-                    delStatusOrphanTitle: "Aucun remplacement détecté dans les 7 jours",
+                    delStatusOrphanTitle: "Aucun remplacement détecté",
+                    delNoMatch: "Aucune suppression ne correspond à la recherche.",
+                    warnNothingTracked: "Enregistré. Rien n'est suivi : la cloche restera vide.",
+                    warnCategoryPending: "Enregistré, sans la catégorie « {cat} » : cliquez sur « Ajouter », puis enregistrez.",
+                    warnMappingIncomplete: "Choisissez une bibliothèque et un nom de catégorie : rien n'est ajouté.",
                     versionLinkTitle: "Voir les notes de version sur GitHub",
                     confirmDeleteMappingTitle: "Supprimer le mappage ?",
                     confirmDeleteMappingMsg: "La catégorie \"{cat}\" pour cette bibliothèque sera supprimée.",
@@ -810,7 +815,11 @@
                     delStatusMatched: "Replaced", delStatusOrphan: "Orphan",
                     typeMovie: "Movie", typeEpisode: "Episode", typeAudio: "Music",
                     delStatusMatchedTitle: "A new item replaced this deleted file",
-                    delStatusOrphanTitle: "No replacement detected within 7 days",
+                    delStatusOrphanTitle: "No replacement detected",
+                    delNoMatch: "No deletion matches the search.",
+                    warnNothingTracked: "Saved. Nothing is monitored: the bell will stay empty.",
+                    warnCategoryPending: "Saved, without the category \"{cat}\": click \"Add\", then save.",
+                    warnMappingIncomplete: "Pick a library and a category name: nothing was added.",
                     versionLinkTitle: "View the release notes on GitHub",
                     confirmDeleteMappingTitle: "Delete this mapping?",
                     confirmDeleteMappingMsg: "The category \"{cat}\" for this library will be removed.",
@@ -872,7 +881,11 @@
                     delStatusMatched: "Substituído", delStatusOrphan: "Órfão",
                     typeMovie: "Filme", typeEpisode: "Episódio", typeAudio: "Música",
                     delStatusMatchedTitle: "Um novo item substituiu este arquivo excluído",
-                    delStatusOrphanTitle: "Nenhuma substituição detectada em 7 dias",
+                    delStatusOrphanTitle: "Nenhuma substituição detectada",
+                    delNoMatch: "Nenhuma exclusão corresponde à busca.",
+                    warnNothingTracked: "Salvo. Nada é monitorado: o sino ficará vazio.",
+                    warnCategoryPending: "Salvo, sem a categoria \"{cat}\": clique em \"Adicionar\" e salve.",
+                    warnMappingIncomplete: "Escolha uma biblioteca e um nome de categoria: nada foi adicionado.",
                     versionLinkTitle: "Ver as notas de versão no GitHub",
                     confirmDeleteMappingTitle: "Excluir este mapeamento?",
                     confirmDeleteMappingMsg: "A categoria \"{cat}\" desta biblioteca será removida.",
@@ -1082,7 +1095,7 @@
                         const colSearch = page.querySelector('#colSearch');
                         if (colSearch) colSearch.oninput = (e) => this.filterList(page, 'cols', e.target.value);
                         const delSearch = page.querySelector('#delSearch');
-                        if (delSearch) delSearch.oninput = () => this.renderDeletedItems(page);
+                        if (delSearch) delSearch.oninput = () => { this.delPage = 1; this.renderDeletedItems(page); };
                     } catch (e) {
                         console.error('NotifySync: settings DOM wiring failed', e);
                     }
@@ -1450,6 +1463,8 @@
                         this.config.CategoryMappings = rest;
                         this.renderMap(page);
                         page.querySelector('#mappingCategoryInput').value = '';
+                    } else {
+                        showToast(CT.warnMappingIncomplete, 'warn');
                     }
                 },
 
@@ -1493,6 +1508,7 @@
 
                     // Filter by search query
                     let filtered = this.allDeleted;
+                    const statusName = (it) => it.MatchedNotificationId ? CT.delStatusMatched : CT.delStatusOrphan;
                     if (query) {
                         filtered = filtered.filter(it =>
                             (it.Name || '').toLowerCase().includes(query) ||
@@ -1504,8 +1520,9 @@
                     // Sort
                     const { col, dir } = this.delSort;
                     filtered = filtered.slice().sort((a, b) => {
-                        let av = a[col] || '';
-                        let bv = b[col] || '';
+                        // "Status" is no field of the record: it sorts on the word shown.
+                        let av = (col === 'Status' ? statusName(a) : a[col]) || '';
+                        let bv = (col === 'Status' ? statusName(b) : b[col]) || '';
                         if (col === 'DeletedAt') {
                             av = new Date(av).getTime() || 0;
                             bv = new Date(bv).getTime() || 0;
@@ -1529,7 +1546,7 @@
                     const pageItems = filtered.slice(start, start + this.delPageSize);
 
                     if (total === 0) {
-                        container.innerHTML = '<div class="ns-empty"><span class="material-icons">delete_outline</span>' + CT.delEmpty + '</div>';
+                        container.innerHTML = '<div class="ns-empty"><span class="material-icons">delete_outline</span>' + (query ? CT.delNoMatch : CT.delEmpty) + '</div>';
                         return;
                     }
 
@@ -1548,7 +1565,7 @@
                     html += '<th class="' + sortedCls('ProductionYear') + '" data-col="ProductionYear"' + sortAttrs('ProductionYear') + '>' + CT.delColYear + sortIcon('ProductionYear') + '</th>';
                     html += '<th class="' + sortedCls('DeletedAt') + '" data-col="DeletedAt"' + sortAttrs('DeletedAt') + '>' + CT.delColDate + sortIcon('DeletedAt') + '</th>';
                     html += '<th data-col="FilePath"' + sortAttrs('FilePath') + '>' + CT.delColPath + '</th>';
-                    html += '<th data-col="Status"' + sortAttrs('Status') + '>' + CT.delColStatus + '</th>';
+                    html += '<th class="' + sortedCls('Status') + '" data-col="Status"' + sortAttrs('Status') + '>' + CT.delColStatus + sortIcon('Status') + '</th>';
                     html += '</tr></thead><tbody>';
 
                     pageItems.forEach(item => {
@@ -1705,7 +1722,16 @@
 
                         // The page says it itself below: Jellyfin's own message would double it.
                         await ApiClient.updatePluginConfiguration(this.pluginId, this.config);
-                        if (!quiet) showToast(CT.successMsg, 'success');
+                        if (!quiet) {
+                            // Saved, and still worth a word: a category typed but never added is
+                            // not in what was saved, and with nothing tracked the bell stays empty.
+                            const pending = (page.querySelector('#mappingCategoryInput').value || '').trim();
+                            const none = ['EnabledLibraries', 'ManualLibraryIds', 'CategoryMappings', 'EnabledCollections']
+                                .every(k => !(this.config[k] || []).length);
+                            if (pending) showToast(CT.warnCategoryPending.replace('{cat}', () => pending), 'warn');
+                            else if (none) showToast(CT.warnNothingTracked, 'warn');
+                            else showToast(CT.successMsg, 'success');
+                        }
                         return true;
                     } catch (err) {
                         console.error('updatePluginConfiguration error', err);
