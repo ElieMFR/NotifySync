@@ -23,6 +23,7 @@ body:
         - "Phone or tablet browser / Navigateur sur téléphone ou tablette"
         - "Android app / Appli Android"
         - "Android TV or Google TV / Android TV ou Google TV"
+        - "Méduse TV"
         - "Samsung TV (Tizen)"
         - "LG TV (webOS)"
         - "Server only / Serveur seulement"

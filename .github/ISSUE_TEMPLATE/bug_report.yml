@@ -13,7 +13,7 @@ body:
     attributes:
       label: "Plugin version / Version du plugin"
       description: "Dashboard → Plugins / Tableau de bord → Extensions"
-      placeholder: "6.0.2.0"
+      placeholder: "6.1.3.0"
     validations:
       required: true
   - type: input
@@ -39,6 +39,7 @@ body:
         - "Phone or tablet browser / Navigateur sur téléphone ou tablette"
         - "Android app / Appli Android"
         - "Android TV or Google TV / Android TV ou Google TV"
+        - "Méduse TV"
         - "Samsung TV (Tizen)"
         - "LG TV (webOS)"
         - "Server only (scheduled task) / Serveur seulement (tâche planifiée)"
@@ -82,4 +83,6 @@ body:
       label: "Before sending / Avant d'envoyer"
       options:
         - label: "I searched the existing issues, closed ones included. / J'ai cherché dans les issues existantes, y compris fermées."
+          required: true
+        - label: "I removed my keys, tokens and passwords from what I paste here. / J'ai retiré mes clés, jetons et mots de passe de ce que je colle ici."
           required: true
