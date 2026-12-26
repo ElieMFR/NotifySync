@@ -167,15 +167,11 @@
         const token = window.ApiClient.accessToken();
         return {
             'Content-Type': 'application/json',
-            // Jellyfin 12 disabled the deprecated X-Emby-Token header auth. The
-            // MediaBrowser Authorization scheme is accepted by 10.x and 12 alike;
-            // the legacy header is kept as a harmless fallback for older servers.
             // The token alone: Jellyfin then takes the client, device and version from
             // the device the token belongs to. Naming our own ("Web", our version) made
             // it overwrite the user's browser in Dashboard > Devices, and rewrite that
             // device in its database each time the browser and the bell took turns.
-            'Authorization': 'MediaBrowser Token="' + token + '"',
-            'X-Emby-Token': token
+            'Authorization': 'MediaBrowser Token="' + token + '"'
         };
     };
 
@@ -297,7 +293,7 @@
             .layout-tv #notification-dropdown .filter-pill:focus, .layout-tv #notification-dropdown .footer-tools:focus { outline: 3px solid #fff; outline-offset: -3px; }
             .layout-tv #notification-dropdown .filter-pill.active:focus { outline-offset: 2px; }
             .layout-tv #notification-dropdown .hero-section:focus, .layout-tv #notification-dropdown .dropdown-item:focus { outline: none; }
-            .layout-tv #notification-dropdown .hero-section:focus::after, .layout-tv #notification-dropdown .dropdown-item:focus::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 3px solid #fff; pointer-events: none; z-index: 4; }
+            .layout-tv #notification-dropdown .hero-section:focus::after, .layout-tv #notification-dropdown .dropdown-item:focus::after, .layout-tv #notification-dropdown .ns-framed::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 3px solid #fff; pointer-events: none; z-index: 4; }
             .layout-tv #notification-dropdown .dropdown-item:focus, .layout-tv #notification-dropdown .footer-tools:focus { background: rgba(255,255,255,0.12); color: #fff; }
             .layout-tv #notification-dropdown .dropdown-item:focus .dismiss-btn, .layout-tv #notification-dropdown .hero-section:focus .dismiss-btn { opacity: 0.8; }
             .layout-tv #notification-dropdown .dismiss-btn:focus { opacity: 1; background: #fff; color: #000; outline: none; }
@@ -370,7 +366,8 @@
         const seasonsLabel = formatSeasons(g.Seasons);
         const uniqSeasons = g.Seasons ? [...new Set(g.Seasons.filter(s => Number.isInteger(s) && s > 0))] : [];
         let detail = `${count} ${lbl}`;
-        if (uniqSeasons.length === 1) {
+        // A special (season 0) numbers its episodes apart: beside a season, a range would mix them.
+        if (uniqSeasons.length === 1 && g.Seasons.indexOf(0) === -1) {
             const epRange = formatEpisodes(g.Episodes);
             if (epRange) detail = epRange;
         }
@@ -571,8 +568,10 @@
         } catch (e) { }
         removalEnds();
 
-        // Remove from local data
-        currentData = currentData.filter(i => !matches(i));
+        // Remove from local data: every member just dismissed, as a favorite card also holds
+        // episodes that are not favorites themselves.
+        const gone = new Set(idsToDismiss);
+        currentData = currentData.filter(i => !gone.has(i.Id) && !matches(i));
         localStorage.setItem(nsKey('data'), JSON.stringify(currentData)); stampData();
         localStorage.removeItem(nsKey('etag'));
         lastFetchTime = 0;
@@ -974,8 +973,12 @@
     let tvFocusFooter = null; // the footer button the cursor was on, if it was on one
     const tvCardId = (el) => { const x = el && el.querySelector ? el.querySelector('[data-dismiss]') : null; return x ? x.dataset.dismiss : null; };
     let panelOpenedAt = 0; // when the panel last opened, to tell a held OK's echo from a choice
+    let framedCard = null; // the card whose ✕ has the focus: its frame stays
     const focusTv = (el) => {
         if (!el) return;
+        if (framedCard) framedCard.classList.remove('ns-framed');
+        framedCard = el.classList && el.classList.contains('dismiss-btn') ? el.parentElement : null;
+        if (framedCard) framedCard.classList.add('ns-framed');
         try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
         el.scrollIntoView({ block: 'nearest' });
     };
@@ -1251,7 +1254,7 @@
             container.removeEventListener('touchmove', _swipeHandlers.move);
             container.removeEventListener('touchend', _swipeHandlers.end);
         }
-        let startX = 0, startY = 0, currentX = 0, swiping = null;
+        let startX = 0, startY = 0, currentX = 0, swiping = null, sideways = false;
         const threshold = 70;
 
         const onStart = (e) => {
@@ -1261,21 +1264,29 @@
             startY = e.touches[0].clientY;
             currentX = startX;
             swiping = item;
+            sideways = false;
             swiping.style.transition = 'none';
         };
         const onMove = (e) => {
             if (!swiping) return;
-            currentX = e.touches[0].clientX;
-            const dy = e.touches[0].clientY - startY;
-            const dx = currentX - startX;
-            if (Math.abs(dx) > Math.abs(dy)) {
-                e.preventDefault();
-                if (dx < 0) {
-                    const clampedDx = Math.max(dx, -120);
-                    swiping.style.transform = `translateX(${clampedDx}px)`;
-                    swiping.classList.toggle('swiping', Math.abs(dx) > 30);
+            const x = e.touches[0].clientX;
+            const dx = x - startX;
+            if (!sideways) {
+                // The first 10px say what the finger is doing: only a clearly leftward start is a
+                // swipe. A scroll that drifts left used to remove the card it started on.
+                const dy = e.touches[0].clientY - startY;
+                if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+                if (!(-dx > 2 * Math.abs(dy))) {
+                    swiping.style.transition = '';
+                    swiping = null;
+                    return;
                 }
+                sideways = true;
             }
+            e.preventDefault();
+            currentX = x;
+            swiping.style.transform = `translateX(${Math.min(0, Math.max(dx, -120))}px)`;
+            swiping.classList.toggle('swiping', dx < -30);
         };
         const onEnd = () => {
             if (!swiping) return;

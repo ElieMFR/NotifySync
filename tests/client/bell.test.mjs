@@ -750,6 +750,57 @@ check('on touch screens the X is fully visible', /@media \(pointer: coarse\) \{ 
 check('the card text stops before the X', /\.dropdown-info \{[^}]*padding-right: ?12px/.test(src));
 check('on TV, card titles and subtitles reach 20px on screen', /\.layout-tv #notification-dropdown \.dropdown-title \{ font-size: 15px; \}/.test(src) && /\.layout-tv #notification-dropdown \.dropdown-subtitle, \.layout-tv #notification-dropdown \.hero-sub \{ font-size: 14px; \}/.test(src));
 check('the settings page takes its text colours from the theme', /--ns-text: var\(--jf-palette-text-primary, #f0f0f0\);/.test(page) && /--ns-text-dim: var\(--jf-palette-text-secondary, #9aa0a6\);/.test(page) && /--ns-focus: var\(--jf-palette-text-primary, #fff\);/.test(page) && !/rgba\(255, ?255, ?255/.test(page));
+// D71: a card leaves under the finger only when the gesture starts clearly sideways.
+{
+    const swipe = (moves) => {
+        const sent = [], handlers = {};
+        const card = { dataset: { itemId: 'a' }, style: {}, classList: { toggle() {}, remove() {} } };
+        const target = { closest: sel => sel === '.dropdown-item' ? card : null };
+        const init = new Function('document', 'CustomEvent', 'setTimeout', `${grab('    let _swipeHandlers', '    // Anchor the dropdown')}; return initSwipeToDismiss;`)(
+            { dispatchEvent: e => sent.push(e.detail) }, class { constructor(t, o) { this.detail = o.detail; } }, fn => fn());
+        init({ addEventListener: (t, fn) => { handlers[t] = fn; }, removeEventListener() {} });
+        const touch = (x, y) => ({ target, touches: [{ clientX: x, clientY: y }], preventDefault() {} });
+        handlers.touchstart(touch(300, 300));
+        moves.forEach(([dx, dy]) => handlers.touchmove(touch(300 + dx, 300 + dy)));
+        handlers.touchend({});
+        return sent.length;
+    };
+    check('D71 a swipe to the left removes the card', swipe([[-20, 2], [-90, 5], [-150, 10]]) === 1);
+    check('D71 a scroll that drifts left keeps it', swipe([[-2, -40], [-90, -300]]) === 0);
+    check('D71 a diagonal start keeps it', swipe([[-20, -18], [-90, -30]]) === 0);
+    check('D71 once sideways, the finger may drift', swipe([[-30, 4], [-100, 120]]) === 1);
+}
+// D75: a special is numbered apart from the season: the card counts instead of giving a range.
+{
+    const sub = new Function('T', `${grab('    const formatSeasons', '    // An upgrade says what changed')}; return groupSubtitle;`)({ season: 'Season', eps: 'episodes', eps1: 'episode', epPrefix: 'Ep.' });
+    check('D75 a special does not join the episode numbers of the season', sub({ Type: 'Episode', GroupCount: 3, Seasons: [4, 4, 0], Episodes: [3, 4, 1] }) === 'Season 4 • 3 episodes');
+    check('D75 a single season keeps its range', sub({ Type: 'Episode', GroupCount: 2, Seasons: [4, 4], Episodes: [3, 4] }) === 'Season 4 • Ep. 3-4');
+}
+// D76: "Clear Favorites" takes off the screen every episode of the favorite cards, as on the server.
+{
+    const data = [{ Id: 'a', IsFavorite: true }, { Id: 'b', IsFavorite: false }, { Id: 'c', IsFavorite: false }];
+    const S = { data };
+    const clear = new Function('S', `let currentData = S.data, lastFetchTime = 1; const allCards = [{ Id: 's', IsFavorite: true, MemberIds: ['a', 'b'] }, { Id: 'c', IsFavorite: false }];
+        const getUserId = () => 'u', bulkDismissOnServer = async () => true, removalStarts = () => {}, removalEnds = () => {}, fetch = async () => {}, serverUrl = p => p, getAuthHeaders = () => ({}), localStorage = { setItem() {}, removeItem() {} }, nsKey = k => k, stampData = () => {}, recalculateNewStatus = () => { S.left = currentData.map(i => i.Id); }, selectFilter = () => {};
+        ${grab('    const clearCategoryNotifications', '    // Takes one card out')}; return clearCategoryNotifications;`)(S);
+    await clear('__fav');
+    check('D76 clearing Favorites removes the whole favorite cards from the screen', S.left.join() === 'c');
+}
+// D78: on TV the white frame stays on the card while its ✕ has the focus.
+{
+    const names = new Set();
+    const card = { classList: { add: c => names.add(c), remove: c => names.delete(c) } };
+    const cross = { parentElement: card, classList: { contains: c => c === 'dismiss-btn' }, focus() {}, scrollIntoView() {} };
+    const other = { classList: { contains: () => false }, focus() {}, scrollIntoView() {} };
+    const focusTv = new Function(`${grab('    let framedCard', '    // Which footer button')}; return focusTv;`)();
+    focusTv(cross);
+    check('D78 the card of the focused ✕ is framed', names.has('ns-framed'));
+    focusTv(other);
+    check('D78 the frame goes when the focus moves on', !names.has('ns-framed'));
+    check('D78 the frame is drawn like the card focus', /\.layout-tv #notification-dropdown \.ns-framed::after[^}]*border: 3px solid #fff/.test(src));
+}
+// D80: Jellyfin 12 reads the Authorization header alone.
+check('D80 the legacy token header is gone', !src.includes('X-Emby-Token'));
 api.setData([]);
 console.log(fail ? fail + ' test(s) failed.' : 'All tests passed.');
 process.exit(fail ? 1 : 0);
