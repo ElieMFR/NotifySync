@@ -459,6 +459,43 @@ foreach (var file in new[] { "meta.json", "repository.json", "repository-12-beta
     Check("D79 a second pass adds nothing", Injected(Injected("<body></body>")) == Injected("<body></body>"));
 }
 
+// A series that leaves whole is reported as its folder alone: what was remembered under it is
+// forgotten too, or the same paths, which give the same ids, are never announced again.
+foreach (var (tv, sep) in new[] { ("/tv", "/"), (@"D:\tv", @"\") })
+{
+    using var server = new FakeServer();
+    MediaBrowser.Controller.Entities.TV.Episode Moved(string series, long size)
+    {
+        var old = server.Episode(series, 1, 1, string.Join(sep, "/old", series, "S01E01.mkv"), size, minutesAgo: 600);
+        server.Remove(old);
+        var moved = server.Episode(series, 1, 1, string.Join(sep, tv, series, "S01", "S01E01.mkv"), size);
+        server.Add(moved);
+        return moved;
+    }
+
+    var gone = Moved("Serie", 1000);
+    var neighbour = Moved("Serie 2", 2000);
+    server.Remove(new MediaBrowser.Controller.Entities.TV.Series { Id = Guid.NewGuid(), Name = "Serie", Path = tv + sep + "Serie" });
+    Check($"a folder removed forgets the episodes under it ({sep})", !server.Manager.Db.IsUnannounced(gone.Id.ToString()));
+    Check($"a folder removed leaves its neighbour of a longer name ({sep})", server.Manager.Db.IsUnannounced(neighbour.Id.ToString()));
+}
+
+// The table as the 6.1.3.1 beta created it, without the path.
+{
+    var root = Path.Combine(Path.GetTempPath(), "notifysync-test-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    using var sql = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + Path.Combine(root, "notifications.db"));
+    sql.Open();
+    using var cmd = sql.CreateCommand();
+    cmd.CommandText = "CREATE TABLE UnannouncedItems (ItemId TEXT PRIMARY KEY); INSERT INTO UnannouncedItems VALUES ('kept')";
+    cmd.ExecuteNonQuery();
+    var db = new NotificationDatabase(root, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+    cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('UnannouncedItems') WHERE name = 'FilePath'";
+    Check("a 6.1.3.1 database gets the path column", (long)cmd.ExecuteScalar()! == 1);
+    Check("a 6.1.3.1 database keeps what it remembered", db.IsUnannounced("kept"));
+    try { Directory.Delete(root, true); } catch { /* the pooled connection may still hold the file */ }
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;
 

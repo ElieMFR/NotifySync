@@ -105,7 +105,8 @@ namespace NotifySync
                         -- replaced. Kept until the item is removed, so that no later refresh or
                         -- history regeneration takes it for a new one.
                         CREATE TABLE IF NOT EXISTS UnannouncedItems (
-                            ItemId TEXT PRIMARY KEY
+                            ItemId TEXT PRIMARY KEY,
+                            FilePath TEXT
                         );
 
                         CREATE TABLE IF NOT EXISTS CollectionSnapshots (
@@ -159,6 +160,7 @@ namespace NotifySync
                 MigrateAddColumn(connection, "DeletedItems", "FilePath", "TEXT");
                 MigrateAddColumn(connection, "DeletedItems", "MatchedNotificationId", "TEXT");
                 MigrateAddColumn(connection, "DeletedItems", "Size", "INTEGER");
+                MigrateAddColumn(connection, "UnannouncedItems", "FilePath", "TEXT");
 
                 // After the migrations, which add MatchedNotificationId to older databases.
                 // Dropping a notification clears it by these columns one id at a time, and
@@ -814,15 +816,31 @@ namespace NotifySync
         /// Remembers an item that is not to be announced.
         /// </summary>
         /// <param name="itemId">The item.</param>
-        public void AddUnannounced(string itemId)
-            => RunOnUnannounced(cmd => cmd.CommandText = "INSERT OR IGNORE INTO UnannouncedItems (ItemId) VALUES (@ItemId)", itemId);
+        /// <param name="filePath">Where its file is: a folder removed forgets what was under it.</param>
+        public void AddUnannounced(string itemId, string? filePath)
+            => RunOnUnannounced(
+                cmd =>
+                {
+                    cmd.CommandText = "INSERT OR IGNORE INTO UnannouncedItems (ItemId, FilePath) VALUES (@ItemId, @FilePath)";
+                    cmd.Parameters.AddWithValue("@FilePath", (object?)filePath ?? DBNull.Value);
+                },
+                itemId);
 
         /// <summary>
         /// Forgets an item: removed from the library, it is judged afresh if it comes back.
         /// </summary>
         /// <param name="itemId">The item.</param>
-        public void RemoveUnannounced(string itemId)
-            => RunOnUnannounced(cmd => cmd.CommandText = "DELETE FROM UnannouncedItems WHERE ItemId = @ItemId", itemId);
+        /// <param name="folderPath">Its path when it is a folder, else null: Jellyfin does not report what leaves with it.</param>
+        public void RemoveUnannounced(string itemId, string? folderPath)
+            => RunOnUnannounced(
+                cmd =>
+                {
+                    // The separator, of either system, keeps "Show 2" out of "Show".
+                    cmd.CommandText = @"DELETE FROM UnannouncedItems WHERE ItemId = @ItemId
+                        OR substr(FilePath, 1, length(@Folder) + 1) IN (@Folder || '/', @Folder || '\')";
+                    cmd.Parameters.AddWithValue("@Folder", string.IsNullOrEmpty(folderPath) ? DBNull.Value : folderPath.TrimEnd('/', '\\'));
+                },
+                itemId);
 
         /// <summary>
         /// True when an item is not to be announced.

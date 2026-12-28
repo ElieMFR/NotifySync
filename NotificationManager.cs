@@ -501,7 +501,7 @@ namespace NotifySync
         {
             if (card.RealItemId == null)
             {
-                _db.AddUnannounced(card.Id);
+                _db.AddUnannounced(card.Id, card.FilePath);
             }
         }
 
@@ -781,7 +781,7 @@ namespace NotifySync
             }
 
             var itemId = e.Item.Id.ToString();
-            _db.RemoveUnannounced(itemId);
+            _db.RemoveUnannounced(itemId, isFolderItem ? e.Item.Path : null);
             var removedIds = new List<string>();
             var follows = new List<(NotificationItem To, string FromId)>();
             var explained = new List<string>();
@@ -1126,7 +1126,7 @@ namespace NotifySync
                                     else
                                     {
                                         movedElsewhere = true;
-                                        _db.AddUnannounced(updatedNotif.Id);
+                                        _db.AddUnannounced(updatedNotif.Id, updatedNotif.FilePath);
                                         _logger.LogInformation(
                                             "NotifySync Move Detected (recovered on metadata refresh): {Name} | identical size ({Size} bytes) as a recently deleted copy — dropping its notification.",
                                             updatedNotif.Name,
@@ -1147,7 +1147,7 @@ namespace NotifySync
                                     else
                                     {
                                         movedElsewhere = true;
-                                        _db.AddUnannounced(updatedNotif.Id);
+                                        _db.AddUnannounced(updatedNotif.Id, updatedNotif.FilePath);
                                     }
                                 }
                                 else
@@ -1434,7 +1434,7 @@ namespace NotifySync
                                 movedFrom);
                             movedIn++;
                             movedInFrom = movedFrom;
-                            _db.AddUnannounced(notif.Id);
+                            _db.AddUnannounced(notif.Id, notif.FilePath);
                             continue;
                         }
 
@@ -1484,7 +1484,7 @@ namespace NotifySync
                                     notif.Name,
                                     notif.Size);
                                 movedIn++;
-                                _db.AddUnannounced(notif.Id);
+                                _db.AddUnannounced(notif.Id, notif.FilePath);
                                 continue;
                             }
                             else if (MediaChangeDetector.IsReplacement(deletedRecord, notif, MoveCandidateCutoffUtc()))
@@ -1503,7 +1503,7 @@ namespace NotifySync
 
                                 _logger.LogDebug("NotifySync: {Name} replaced a file at equal quality — not announced.", notif.Name);
                                 _db.MarkDeletedAsMatched(deletedRecord.Id, notif.Id);
-                                _db.AddUnannounced(notif.Id);
+                                _db.AddUnannounced(notif.Id, notif.FilePath);
                                 continue;
                             }
                             else
