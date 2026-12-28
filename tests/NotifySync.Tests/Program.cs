@@ -496,6 +496,21 @@ foreach (var (tv, sep) in new[] { ("/tv", "/"), (@"D:\tv", @"\") })
     try { Directory.Delete(root, true); } catch { /* the pooled connection may still hold the file */ }
 }
 
+// An episode without a number matches a deletion on its name alone: another series of the same
+// episode name, elsewhere, is not the file being replaced.
+{
+    var now = DateTime.UtcNow;
+    DeletedItemRecord Gone(string? series, int? season, int? number) => new DeletedItemRecord { Name = "Pilot", Type = "Episode", SeriesName = series, ParentIndexNumber = season, IndexNumber = number, DeletedAt = now, FilePath = "/tv/A/Pilot.mkv" };
+    NotificationItem Come(string? series, int? season, int? number, string path = "/tv/B/Pilot.mkv") => new NotificationItem { Name = "Pilot", Type = "Episode", SeriesName = series, ParentIndexNumber = season, IndexNumber = number, FilePath = path };
+    bool Replaces(DeletedItemRecord gone, NotificationItem come) => MediaChangeDetector.IsReplacement(gone, come, now.AddMinutes(-10));
+
+    Check("an episode without a number from another series is no replacement", !Replaces(Gone("A", null, null), Come("B", null, null)));
+    Check("an episode whose series is not linked yet, elsewhere, is no replacement", !Replaces(Gone("A", 1, 1), Come(null, 1, 1)));
+    Check("an episode without a season, elsewhere, is no replacement", !Replaces(Gone("A", null, 1), Come("A", null, 1)));
+    Check("the same series, season and number is a replacement in any folder", Replaces(Gone("A", 1, 1), Come("A", 1, 1)));
+    Check("an episode without a number in the same folder is a replacement", Replaces(Gone("A", null, null), Come("A", null, null, "/tv/A/Pilot v2.mkv")));
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;
 

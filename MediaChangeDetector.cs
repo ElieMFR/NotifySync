@@ -493,7 +493,9 @@ namespace NotifySync
 
             return current.Type switch
             {
-                "Episode" => true,
+                "Episode" when !string.IsNullOrEmpty(current.SeriesName) && current.ParentIndexNumber.HasValue && current.IndexNumber.HasValue
+                    && string.Equals(current.SeriesName, removed.SeriesName, StringComparison.OrdinalIgnoreCase)
+                    && current.ParentIndexNumber == removed.ParentIndexNumber && current.IndexNumber == removed.IndexNumber => true,
                 "Movie" when current.ProductionYear.HasValue && current.ProductionYear == removed.ProductionYear => true,
                 _ => !string.IsNullOrEmpty(removed.FilePath)
                     && string.Equals(Path.GetDirectoryName(removed.FilePath), Path.GetDirectoryName(current.FilePath), StringComparison.OrdinalIgnoreCase),
