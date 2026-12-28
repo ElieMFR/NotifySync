@@ -511,6 +511,23 @@ foreach (var (tv, sep) in new[] { ("/tv", "/"), (@"D:\tv", @"\") })
     Check("an episode without a number in the same folder is a replacement", Replaces(Gone("A", null, null), Come("A", null, null, "/tv/A/Pilot v2.mkv")));
 }
 
+// The deletion log as 5.5.0.0 created it: the columns an index needs come with the migrations.
+{
+    var root = Path.Combine(Path.GetTempPath(), "notifysync-test-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    using var sql = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + Path.Combine(root, "notifications.db"));
+    sql.Open();
+    using var cmd = sql.CreateCommand();
+    cmd.CommandText = "CREATE TABLE DeletedItems (Id INTEGER PRIMARY KEY AUTOINCREMENT, ItemId TEXT NOT NULL, Name TEXT NOT NULL, Type TEXT NOT NULL, SeriesName TEXT, ProductionYear INTEGER, DeletedAt TEXT NOT NULL)";
+    cmd.ExecuteNonQuery();
+    var db = new NotificationDatabase(root, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+    db.SaveDeletedItem("e", "Pilot", "Episode", "Show", 2020, 1, 1, "/tv/Show/S01E01.mkv", 10);
+    Check("a 5.5.0.0 database records a deletion", db.GetDeletedItems().Count == 1);
+    cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name IN ('idx_deleted_date', 'idx_deleted_episode', 'idx_deleted_name', 'idx_deleted_matched', 'idx_deleted_item')";
+    Check("a 5.5.0.0 database gets every index of the deletion log", (long)cmd.ExecuteScalar()! == 5);
+    try { Directory.Delete(root, true); } catch { /* the pooled connection may still hold the file */ }
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;
 

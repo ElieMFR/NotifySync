@@ -130,18 +130,6 @@ namespace NotifySync
                             Size INTEGER
                         );
                         CREATE INDEX IF NOT EXISTS idx_deleted_date ON DeletedItems(DeletedAt DESC);
-
-                        -- TryGetDeletedMatch runs once per added item and filters on these
-                        -- columns, not on DeletedAt alone. With only the date index SQLite has
-                        -- to walk every deletion inside the 7-day window before it can answer
-                        -- that nothing matched — the common case — which is linear in the size
-                        -- of that window and therefore worst exactly during a migration, when
-                        -- the window is full and thousands of items are arriving. Measured:
-                        -- 4.5 ms per lookup at 20 000 rows, 0.01 ms with these indexes, flat.
-                        CREATE INDEX IF NOT EXISTS idx_deleted_episode
-                            ON DeletedItems(Type, SeriesName, ParentIndexNumber, IndexNumber, DeletedAt DESC);
-                        CREATE INDEX IF NOT EXISTS idx_deleted_name
-                            ON DeletedItems(Name, Type, DeletedAt DESC);
                     ";
                     cmd.ExecuteNonQuery();
                 }
@@ -162,7 +150,7 @@ namespace NotifySync
                 MigrateAddColumn(connection, "DeletedItems", "Size", "INTEGER");
                 MigrateAddColumn(connection, "UnannouncedItems", "FilePath", "TEXT");
 
-                // After the migrations, which add MatchedNotificationId to older databases.
+                // After the migrations, which add to older databases the columns these indexes are on.
                 // Dropping a notification clears it by these columns one id at a time, and
                 // without an index each UPDATE walked the whole table (EXPLAIN QUERY PLAN:
                 // SCAN DeletedItems).
@@ -170,7 +158,19 @@ namespace NotifySync
                 {
                     indexCmd.CommandText = @"
                         CREATE INDEX IF NOT EXISTS idx_deleted_matched ON DeletedItems(MatchedNotificationId);
-                        CREATE INDEX IF NOT EXISTS idx_deleted_item ON DeletedItems(ItemId);";
+                        CREATE INDEX IF NOT EXISTS idx_deleted_item ON DeletedItems(ItemId);
+
+                        -- TryGetDeletedMatch runs once per added item and filters on these
+                        -- columns, not on DeletedAt alone. With only the date index SQLite has
+                        -- to walk every deletion inside the 7-day window before it can answer
+                        -- that nothing matched — the common case — which is linear in the size
+                        -- of that window and therefore worst exactly during a migration, when
+                        -- the window is full and thousands of items are arriving. Measured:
+                        -- 4.5 ms per lookup at 20 000 rows, 0.01 ms with these indexes, flat.
+                        CREATE INDEX IF NOT EXISTS idx_deleted_episode
+                            ON DeletedItems(Type, SeriesName, ParentIndexNumber, IndexNumber, DeletedAt DESC);
+                        CREATE INDEX IF NOT EXISTS idx_deleted_name
+                            ON DeletedItems(Name, Type, DeletedAt DESC);";
                     indexCmd.ExecuteNonQuery();
                 }
 
