@@ -528,6 +528,20 @@ foreach (var (tv, sep) in new[] { ("/tv", "/"), (@"D:\tv", @"\") })
     try { Directory.Delete(root, true); } catch { /* the pooled connection may still hold the file */ }
 }
 
+// A replacement recognised only at a metadata refresh marks its deletion too, or the settings
+// page lists the old file as orphaned.
+{
+    using var server = new FakeServer();
+    var old = server.Film("Film", "/a/Film [1080p].mkv", 1000, minutesAgo: 600);
+    server.Remove(old);
+    var copy = server.Film("Raw.File.Name", "/b/Film [1080p].mkv", 1100);
+    server.Add(copy);
+    copy.Name = "Film";
+    server.Update(copy);
+    Check("a replacement found at a refresh drops the new card", server.Card(copy) == null);
+    Check("a replacement found at a refresh marks the deletion as replaced", server.Manager.Db.GetDeletedItems().Single().MatchedNotificationId == copy.Id.ToString());
+}
+
 Console.WriteLine(failed == 0 ? "All tests passed." : failed + " test(s) failed.");
 return failed == 0 ? 0 : 1;
 

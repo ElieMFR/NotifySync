@@ -994,6 +994,7 @@ namespace NotifySync
             bool movedElsewhere = false;
             IReadOnlyList<NotificationUserState>? followedStates = null;
             string? followedFromId = null;
+            long? replacedDeletionId = null;
             List<NotificationItem>? refreshedCards = null;
 
             // Written once: inside the searches below it would be rebuilt for every card.
@@ -1147,6 +1148,7 @@ namespace NotifySync
                                     else
                                     {
                                         movedElsewhere = true;
+                                        replacedDeletionId = deletedRecord.Id;
                                         _db.AddUnannounced(updatedNotif.Id, updatedNotif.FilePath);
                                     }
                                 }
@@ -1269,6 +1271,12 @@ namespace NotifySync
                     // Drop the per-user read/dismissed rows too, otherwise a stale "already
                     // read" state would silently apply if this id ever came back.
                     _db.DeleteStatesForNotification(goneId);
+
+                    // After the delete, which clears the marks pointing at that notification.
+                    if (replacedDeletionId.HasValue)
+                    {
+                        _db.MarkDeletedAsMatched(replacedDeletionId.Value, goneId);
+                    }
                 }
             }
         }
